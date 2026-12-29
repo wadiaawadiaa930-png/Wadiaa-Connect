@@ -19,7 +19,6 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
-    body.scroll-locked { overflow: hidden; touch-action: none; }
     .container { max-width: 1060px; margin: 0 auto; padding: 14px; }
 
     .auth-screen {
@@ -136,11 +135,11 @@
     .gear-section label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
     .gear-divider { height: 1px; background: var(--line); margin: 2px 0; }
     .user-email { font-size: 12px; color: var(--muted); word-break: break-all; }
-    input, select, button {
+    input, button {
       border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px;
     }
-    input, select { background: var(--card); color: var(--text); outline: none; }
-    input:focus, select:focus { border-color: var(--primary); }
+    input { background: var(--card); color: var(--text); outline: none; }
+    input:focus { border-color: var(--primary); }
     button { cursor: pointer; font-weight: 600; color: #fff; background: var(--primary); border: none; }
     button.secondary { background: #334155; }
     button.ok { background: var(--ok); }
@@ -202,16 +201,11 @@
     .scope-chip.money { color: #4ade80; border-color: rgba(74, 222, 128, 0.35); }
     .account-card {
       padding: 14px 16px; border-bottom: 1px solid var(--line);
-      display: flex; flex-direction: column; gap: 8px;
+      display: flex; flex-direction: column; gap: 10px;
       cursor: pointer; transition: background 0.15s ease;
     }
     .account-card:hover { background: rgba(30, 41, 59, 0.55); }
     .account-card:last-child { border-bottom: none; }
-    .role-above {
-      font-size: 12px; font-weight: 700; color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3);
-      padding: 2px 10px; border-radius: 999px; align-self: flex-start;
-    }
     .account-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .account-msg {
       font-size: 12px; color: #fca5a5; background: rgba(220, 38, 38, 0.12);
@@ -266,20 +260,6 @@
       background: var(--card); border: 1px solid var(--line); border-radius: 10px;
       padding: 10px 12px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
     }
-    .sig-preview {
-      max-width: 100%; max-height: 120px; background: #fff; border-radius: 10px; padding: 6px; border: 1px solid var(--line);
-    }
-    .edit-form { display: flex; flex-direction: column; gap: 12px; }
-    .edit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .edit-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
-    .sig-box {
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
-      display: flex; flex-direction: column; gap: 8px;
-    }
-    .sig-canvas {
-      width: 100%; height: 190px; background: #ffffff; border-radius: 10px;
-      border: 2px solid var(--primary); touch-action: none; cursor: crosshair; display: block;
-    }
 
     .toast {
       position: fixed; bottom: 18px; left: 18px; background: #020617; color: #fff;
@@ -287,7 +267,7 @@
       display: none; z-index: 200; max-width: 90vw;
     }
     @media (max-width: 760px) {
-      .unified-grid, .detail-grid, .edit-grid { grid-template-columns: 1fr; }
+      .unified-grid, .detail-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -476,63 +456,14 @@
   <div class="modal-backdrop" id="studentDetailsModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <div>
-          <div class="role-above" id="detailsRoleBadge">تلميذ</div>
-          <h2 id="detailsStudentName">تفاصيل التلميذ</h2>
-        </div>
+        <h2 id="detailsStudentName">تفاصيل التلميذ</h2>
         <button id="closeDetailsModalBtn" class="secondary" type="button">إغلاق</button>
       </div>
       <div class="detail-grid" id="detailsGrid"></div>
-      <div id="detailsSignatureBox"></div>
       <div>
         <strong style="display:block; margin-bottom:8px;">سجل التجديدات والتوقفات</strong>
         <div class="history-list" id="detailsHistoryList"></div>
       </div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="editStudentModal" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <div class="modal-head">
-        <div>
-          <div class="role-above" id="editRolePreview">تلميذ</div>
-          <h2 id="editStudentTitle">تحديث بيانات وإمضاء التلميذ</h2>
-        </div>
-        <button id="closeEditModalBtn" class="secondary" type="button">إغلاق</button>
-      </div>
-
-      <form class="edit-form" id="editStudentForm">
-        <div class="edit-grid">
-          <label>
-            الصفة
-            <select id="editRoleSelect">
-              <option value="تلميذ">تلميذ</option>
-              <option value="تلميذة">تلميذة</option>
-            </select>
-          </label>
-          <label>
-            رقم البيانات
-            <input id="editDataNumberInput" type="text" placeholder="أدخل رقم البيانات..." required />
-          </label>
-          <label>
-            تاريخ الميلاد
-            <input id="editBirthDateInput" type="date" required />
-          </label>
-        </div>
-
-        <div class="sig-box">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <strong style="font-size:13px;">إمضاء الولي (الشاشة متوقفة أثناء التوقيع)</strong>
-            <button id="clearSignatureBtn" class="secondary" type="button">مسح الإمضاء</button>
-          </div>
-          <canvas id="signatureCanvas" class="sig-canvas"></canvas>
-        </div>
-
-        <div class="bulk-actions">
-          <button id="approveSaveStudentBtn" class="ok" type="submit">موافق وحفظ في فايربيس</button>
-          <button id="cancelEditStudentBtn" class="secondary" type="button">إلغاء</button>
-        </div>
-      </form>
     </div>
   </div>
 
@@ -642,24 +573,9 @@
       allStudentsModalList: document.getElementById("allStudentsModalList"),
       studentDetailsModal: document.getElementById("studentDetailsModal"),
       closeDetailsModalBtn: document.getElementById("closeDetailsModalBtn"),
-      detailsRoleBadge: document.getElementById("detailsRoleBadge"),
       detailsStudentName: document.getElementById("detailsStudentName"),
       detailsGrid: document.getElementById("detailsGrid"),
-      detailsSignatureBox: document.getElementById("detailsSignatureBox"),
       detailsHistoryList: document.getElementById("detailsHistoryList"),
-
-      editStudentModal: document.getElementById("editStudentModal"),
-      closeEditModalBtn: document.getElementById("closeEditModalBtn"),
-      cancelEditStudentBtn: document.getElementById("cancelEditStudentBtn"),
-      editStudentForm: document.getElementById("editStudentForm"),
-      editRolePreview: document.getElementById("editRolePreview"),
-      editStudentTitle: document.getElementById("editStudentTitle"),
-      editRoleSelect: document.getElementById("editRoleSelect"),
-      editDataNumberInput: document.getElementById("editDataNumberInput"),
-      editBirthDateInput: document.getElementById("editBirthDateInput"),
-      signatureCanvas: document.getElementById("signatureCanvas"),
-      clearSignatureBtn: document.getElementById("clearSignatureBtn"),
-      approveSaveStudentBtn: document.getElementById("approveSaveStudentBtn"),
       toast: document.getElementById("toast")
     };
 
@@ -670,7 +586,6 @@
     let counterRunning = true;
     let busyId = null;
     let isBulkBusy = false;
-    let editingStudentKey = null;
     let unsubStudents = null;
     let unsubSettings = null;
 
@@ -679,17 +594,6 @@
     }
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
-
-    function lockPageScroll() {
-      document.body.classList.add("scroll-locked");
-    }
-    function unlockPageScroll() {
-      const anyOpen = [els.allStudentsModal, els.studentDetailsModal, els.editStudentModal]
-        .some((m) => m.classList.contains("open"));
-      if (!anyOpen) {
-        document.body.classList.remove("scroll-locked");
-      }
-    }
 
     function formatMoney(val) {
       const n = Number(val) || 0;
@@ -776,17 +680,12 @@
     }
     function normalizeStudent(docSnap) {
       const d = docSnap.data() || {};
-      const role = d.role === "تلميذة" || d.gender === "female" ? "تلميذة" : "تلميذ";
       return {
         ...d,
         key: docSnap.id,
         id: docSnap.id,
-        role,
         name: d.name ?? d.fullName ?? "بدون اسم",
         pin: d.pin ?? d.teacherPin ?? "",
-        dataNumber: String(d.dataNumber ?? d.recordNumber ?? "").trim(),
-        birthDate: String(d.birthDate ?? d.dob ?? "").trim(),
-        signatureDataUrl: String(d.signatureDataUrl ?? d.signature ?? "").trim(),
         amountDzd: Number(d.amountDzd) || 0,
         lastCounterDzd: Number(d.lastCounterDzd ?? d.amountDzd) || 0,
         dailyRate: Number(d.dailyRate) || DAILY_RATE_DZD,
@@ -794,145 +693,6 @@
         suspensionMessage: String(d.suspensionMessage || "")
       };
     }
-
-    /* لوحة إمضاء سلسة متصلة بدون تقطّع */
-    const sigCtx = els.signatureCanvas.getContext("2d");
-    let isDrawingSig = false;
-    let lastSigPoint = null;
-    let midSigPoint = null;
-    let hasSigStroke = false;
-
-    function initSignatureCanvas(existingDataUrl = "") {
-      const rect = els.signatureCanvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      const w = Math.max(260, Math.floor(rect.width || 500));
-      const h = Math.max(150, Math.floor(rect.height || 190));
-      els.signatureCanvas.width = w * dpr;
-      els.signatureCanvas.height = h * dpr;
-      sigCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      sigCtx.fillStyle = "#ffffff";
-      sigCtx.fillRect(0, 0, w, h);
-      sigCtx.lineCap = "round";
-      sigCtx.lineJoin = "round";
-      sigCtx.strokeStyle = "#0f172a";
-      sigCtx.lineWidth = 3.2;
-      hasSigStroke = false;
-
-      if (existingDataUrl) {
-        const img = new Image();
-        img.onload = () => {
-          sigCtx.drawImage(img, 0, 0, w, h);
-          hasSigStroke = true;
-        };
-        img.src = existingDataUrl;
-      }
-    }
-
-    function getCanvasPoint(e) {
-      const rect = els.signatureCanvas.getBoundingClientRect();
-      return {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top
-      };
-    }
-
-    els.signatureCanvas.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      lockPageScroll();
-      els.signatureCanvas.setPointerCapture(e.pointerId);
-      isDrawingSig = true;
-      hasSigStroke = true;
-      lastSigPoint = getCanvasPoint(e);
-      midSigPoint = lastSigPoint;
-      sigCtx.beginPath();
-      sigCtx.arc(lastSigPoint.x, lastSigPoint.y, 1.6, 0, Math.PI * 2);
-      sigCtx.fillStyle = "#0f172a";
-      sigCtx.fill();
-    });
-
-    els.signatureCanvas.addEventListener("pointermove", (e) => {
-      if (!isDrawingSig) return;
-      e.preventDefault();
-      const pt = getCanvasPoint(e);
-      const nextMid = {
-        x: (lastSigPoint.x + pt.x) / 2,
-        y: (lastSigPoint.y + pt.y) / 2
-      };
-      sigCtx.beginPath();
-      sigCtx.moveTo(midSigPoint.x, midSigPoint.y);
-      sigCtx.quadraticCurveTo(lastSigPoint.x, lastSigPoint.y, nextMid.x, nextMid.y);
-      sigCtx.stroke();
-      lastSigPoint = pt;
-      midSigPoint = nextMid;
-    });
-
-    function endSignatureStroke(e) {
-      if (!isDrawingSig) return;
-      isDrawingSig = false;
-      if (e && els.signatureCanvas.hasPointerCapture?.(e.pointerId)) {
-        els.signatureCanvas.releasePointerCapture(e.pointerId);
-      }
-      lastSigPoint = null;
-      midSigPoint = null;
-    }
-
-    els.signatureCanvas.addEventListener("pointerup", endSignatureStroke);
-    els.signatureCanvas.addEventListener("pointercancel", endSignatureStroke);
-    els.clearSignatureBtn.addEventListener("click", () => initSignatureCanvas(""));
-
-    function openEditStudentModal(acc) {
-      editingStudentKey = acc.key;
-      const role = acc.role === "تلميذة" ? "تلميذة" : "تلميذ";
-      els.editRoleSelect.value = role;
-      els.editRolePreview.textContent = role;
-      els.editStudentTitle.textContent = acc.name;
-      els.editDataNumberInput.value = acc.dataNumber || "";
-      els.editBirthDateInput.value = acc.birthDate || "";
-      els.editStudentModal.classList.add("open");
-      lockPageScroll();
-      requestAnimationFrame(() => initSignatureCanvas(acc.signatureDataUrl || ""));
-    }
-
-    function closeEditStudentModal() {
-      endSignatureStroke();
-      els.editStudentModal.classList.remove("open");
-      editingStudentKey = null;
-      unlockPageScroll();
-    }
-
-    els.editRoleSelect.addEventListener("change", () => {
-      els.editRolePreview.textContent = els.editRoleSelect.value;
-    });
-    els.closeEditModalBtn.addEventListener("click", closeEditStudentModal);
-    els.cancelEditStudentBtn.addEventListener("click", closeEditStudentModal);
-
-    els.editStudentForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!currentUser || !editingStudentKey) return;
-      const role = els.editRoleSelect.value === "تلميذة" ? "تلميذة" : "تلميذ";
-      const dataNumber = els.editDataNumberInput.value.trim();
-      const birthDate = els.editBirthDateInput.value.trim();
-      const signatureDataUrl = hasSigStroke ? els.signatureCanvas.toDataURL("image/png") : "";
-
-      busyId = editingStudentKey;
-      try {
-        await updateDoc(doc(db, "students", editingStudentKey), {
-          role,
-          dataNumber,
-          recordNumber: dataNumber,
-          birthDate,
-          dob: birthDate,
-          signatureDataUrl,
-          signatureUpdatedAt: serverTimestamp()
-        });
-        showToast("تم حفظ رقم البيانات وتاريخ الميلاد والإمضاء في فايربيس");
-        closeEditStudentModal();
-      } catch (err) {
-        showToast("تعذر الحفظ: " + err.message);
-      } finally {
-        busyId = null;
-      }
-    });
 
     function updateCounterUi() {
       if (counterRunning) {
@@ -1020,24 +780,17 @@
     }
 
     function openStudentDetails(acc) {
-      els.detailsRoleBadge.textContent = acc.role || "تلميذ";
       els.detailsStudentName.textContent = acc.name;
       const anchorDate = acc.renewalDate ?? acc.activationDate ?? acc.createdAt;
       const endDate = isAccountActive(acc) ? new Date() : (acc.suspendedAt ?? new Date());
       const days = computeDaysBetween(anchorDate, endDate);
 
       els.detailsGrid.innerHTML = `
-        <div class="detail-item"><span>رقم البيانات</span><strong>${escapeHtml(acc.dataNumber || "غير محدد")}</strong></div>
-        <div class="detail-item"><span>تاريخ الميلاد</span><strong>${escapeHtml(acc.birthDate || "غير محدد")}</strong></div>
         <div class="detail-item"><span>تاريخ الإنشاء الأصلي</span><strong>${escapeHtml(formatDateTime(acc.createdAt))}</strong></div>
         <div class="detail-item"><span>تاريخ التجديد الحالي</span><strong>${escapeHtml(formatDateTime(acc.renewalDate))}</strong></div>
         <div class="detail-item"><span>تاريخ التوقف</span><strong>${escapeHtml(formatDateTime(acc.suspendedAt))}</strong></div>
         <div class="detail-item"><span>المال المحسوب في الدورة الحالية</span><strong>${days} يوم × ${acc.dailyRate || DAILY_RATE_DZD} دج = ${escapeHtml(formatMoney(acc.amountDzd))}</strong></div>
       `;
-
-      els.detailsSignatureBox.innerHTML = acc.signatureDataUrl
-        ? `<div><strong style="display:block; margin-bottom:6px;">الإمضاء المحفوظ</strong><img class="sig-preview" src="${escapeHtml(acc.signatureDataUrl)}" alt="إمضاء الولي" /></div>`
-        : `<div class="history-row"><span>لا يوجد إمضاء محفوظ بعد.</span></div>`;
 
       const hist = Array.isArray(acc.billingHistory) ? [...acc.billingHistory].reverse() : [];
       els.detailsHistoryList.innerHTML = hist.length
@@ -1052,7 +805,6 @@
         : `<div class="history-row"><span>لا توجد سجلات سابقة بعد.</span></div>`;
 
       els.studentDetailsModal.classList.add("open");
-      lockPageScroll();
     }
 
     function renderAccountCard(acc, isModal = false) {
@@ -1064,19 +816,15 @@
         : "";
       return `
         <div class="account-card" data-details-key="${escapeHtml(acc.key)}">
-          <div class="role-above">${escapeHtml(acc.role || "تلميذ")}</div>
           <div class="account-top">
             <strong>${escapeHtml(acc.name)}</strong>
             <span class="code-tag">${escapeHtml(getSchoolPinLabel(acc))}</span>
             <span class="money-tag">${escapeHtml(formatMoney(acc.amountDzd))}</span>
-            ${acc.dataNumber ? `<span class="date-chip">بيانات: ${escapeHtml(acc.dataNumber)}</span>` : ""}
-            ${acc.birthDate ? `<span class="date-chip">ميلاد: ${escapeHtml(acc.birthDate)}</span>` : ""}
             ${!isModal ? `<span class="${dateChipClass}">${escapeHtml(getDisplayDateLabel(acc))}</span>` : ""}
             <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : (isModal ? "موقوف" : "غير مفعّل")}</span>
           </div>
           ${msgHtml}
           <div class="actions">
-            <button class="secondary" data-action="edit" data-key="${escapeHtml(acc.key)}" ${disabled}>بيانات وإمضاء</button>
             <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تفعيل</button>
             <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف</button>
             <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>${isModal ? "حذف" : "حذف نهائي"}</button>
@@ -1108,7 +856,7 @@
       const q = norm(els.modalFilterInput.value);
       const list = allAccounts.filter((acc) => {
         if (!q) return true;
-        return [acc.name, acc.schoolNum, acc.pin ?? acc.teacherPin, acc.studentNum, acc.dataNumber].some((v) => norm(v).includes(q));
+        return [acc.name, acc.schoolNum, acc.pin ?? acc.teacherPin, acc.studentNum].some((v) => norm(v).includes(q));
       });
       els.modalAllCount.textContent = String(list.length);
       if (!list.length) {
@@ -1158,17 +906,13 @@
 
     async function runSingleAction(action, id) {
       if (!currentUser) return;
-      const target = allAccounts.find((a) => a.key === id);
-      if (action === "edit") {
-        if (target) openEditStudentModal(target);
-        return;
-      }
       if (action === "delete" && !confirm("هل أنت متأكد من الحذف النهائي لهذا الحساب من قاعدة البيانات و Authentication؟")) return;
       busyId = id;
       renderAll();
       renderAllStudentsModal();
       try {
         const ref = doc(db, "students", id);
+        const target = allAccounts.find((a) => a.key === id);
         if (action === "activate") {
           const rate = globalCounterValue > 0 ? globalCounterValue : (Number(target?.dailyRate) || DAILY_RATE_DZD);
           await updateDoc(ref, {
@@ -1360,17 +1104,10 @@
       els.gearMenu.classList.remove("open");
       renderAllStudentsModal();
       els.allStudentsModal.classList.add("open");
-      lockPageScroll();
     });
-    els.closeAllStudentsModalBtn.addEventListener("click", () => {
-      els.allStudentsModal.classList.remove("open");
-      unlockPageScroll();
-    });
+    els.closeAllStudentsModalBtn.addEventListener("click", () => els.allStudentsModal.classList.remove("open"));
     els.modalFilterInput.addEventListener("input", renderAllStudentsModal);
-    els.closeDetailsModalBtn.addEventListener("click", () => {
-      els.studentDetailsModal.classList.remove("open");
-      unlockPageScroll();
-    });
+    els.closeDetailsModalBtn.addEventListener("click", () => els.studentDetailsModal.classList.remove("open"));
 
     els.activateAllBtn.addEventListener("click", () => runBulkStatus(true, "all"));
     els.suspendAllBtn.addEventListener("click", () => runBulkStatus(false, "all"));
