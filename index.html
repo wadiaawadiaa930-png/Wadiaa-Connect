@@ -104,11 +104,18 @@
     .gear-group { display: inline-flex; gap: 6px; align-items: center; position: relative; }
     .gear-wrap { position: relative; }
     .gear-menu {
-      display: none; position: absolute; left: 0; top: 46px; min-width: 230px;
+      display: none; position: absolute; left: 0; top: 46px; width: 290px;
       background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-      padding: 12px; z-index: 60; box-shadow: 0 12px 30px rgba(0,0,0,.45);
+      padding: 14px; z-index: 60; box-shadow: 0 12px 30px rgba(0,0,0,.45);
+      flex-direction: column; gap: 10px;
     }
-    .gear-menu.open { display: flex; flex-direction: column; gap: 8px; }
+    .gear-menu.open { display: flex; }
+    .gear-section {
+      background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .gear-section label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+    .gear-divider { height: 1px; background: var(--line); margin: 2px 0; }
     .user-email { font-size: 12px; color: var(--muted); word-break: break-all; }
     input, button {
       border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px;
@@ -132,11 +139,11 @@
     .status-badge { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .status-badge.active { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
     .status-badge.suspended { background: rgba(220, 38, 38, 0.2); color: #f87171; }
+    .status-badge.paused { background: rgba(217, 119, 6, 0.2); color: #fbbf24; }
 
     .search-name-box {
       background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
       padding: 14px 16px; margin: 14px 0;
-      display: grid; grid-template-columns: 1.5fr 1fr auto; gap: 10px; align-items: end;
     }
     .search-name-box label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
 
@@ -182,6 +189,10 @@
     .account-card:hover { background: rgba(30, 41, 59, 0.55); }
     .account-card:last-child { border-bottom: none; }
     .account-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .account-msg {
+      font-size: 12px; color: #fca5a5; background: rgba(220, 38, 38, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.25); border-radius: 8px; padding: 6px 10px;
+    }
     .code-tag {
       background: rgba(37, 99, 235, 0.18); border: 1px solid rgba(96, 165, 250, 0.35);
       color: #93c5fd; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 700;
@@ -238,7 +249,7 @@
       display: none; z-index: 200; max-width: 90vw;
     }
     @media (max-width: 760px) {
-      .search-name-box, .unified-grid, .detail-grid { grid-template-columns: 1fr; }
+      .unified-grid, .detail-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -257,7 +268,6 @@
 
       <div class="auth-error" id="authError"></div>
 
-      <!-- نموذج تسجيل الدخول -->
       <form class="auth-form" id="loginForm">
         <label>
           البريد الإلكتروني
@@ -270,7 +280,6 @@
         <button type="submit" id="loginSubmitBtn">دخول إلى التطبيق</button>
       </form>
 
-      <!-- نموذج إنشاء حساب جديد -->
       <form class="auth-form" id="signupForm" style="display:none;">
         <label>
           الاسم واللقب
@@ -293,7 +302,7 @@
     </div>
   </div>
 
-  <!-- واجهة التطبيق الرئيسية (تظهر فقط بعد المصادقة والتحقق) -->
+  <!-- واجهة التطبيق الرئيسية -->
   <div class="container" id="appContainer" style="display:none;">
     <div class="header">
       <h1>وديعة للحسابات</h1>
@@ -313,6 +322,24 @@
             <button id="gearBtn" class="secondary" type="button" aria-label="الإعدادات">⚙</button>
             <div class="gear-menu" id="gearMenu">
               <div class="user-email" id="currentUserEmail"></div>
+
+              <div class="gear-section">
+                <label>
+                  تغيير العداد لجميع الحسابات (دج)
+                  <input id="globalCounterInput" type="number" min="0" step="1" placeholder="قيمة العداد الجديدة..." />
+                </label>
+                <button id="applyGlobalCounterBtn" class="ok" type="button">تطبيق على الجميع</button>
+              </div>
+
+              <div class="gear-section">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
+                  <span>حالة العداد اليومي</span>
+                  <span class="status-badge active" id="counterStateBadge">يعمل</span>
+                </div>
+                <button id="toggleCounterBtn" class="warn" type="button">إيقاف العداد</button>
+              </div>
+
+              <div class="gear-divider"></div>
               <button id="refreshBtn" class="secondary" type="button">تحديث البيانات</button>
               <button id="logoutBtn" class="danger" type="button">تسجيل الخروج</button>
             </div>
@@ -337,11 +364,6 @@
         البحث عن التلميذ بالاسم واللقب
         <input id="nameSearchInput" type="text" placeholder="اكتب الاسم أو اللقب..." autocomplete="off" />
       </label>
-      <label>
-        تغيير العداد لجميع الحسابات (دج)
-        <input id="globalCounterInput" type="number" min="0" step="1" placeholder="قيمة العداد الجديدة..." />
-      </label>
-      <button id="applyGlobalCounterBtn" class="ok" type="button">تطبيق للجميع</button>
     </div>
 
     <div class="box">
@@ -397,7 +419,7 @@
     </div>
   </div>
 
-  <!-- نافذة تفاصيل التلميذ وتواريخ التجديد والتوقف -->
+  <!-- نافذة تفاصيل التلميذ -->
   <div class="modal-backdrop" id="studentDetailsModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
@@ -437,7 +459,6 @@
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-    // إعدادات مشروع Wadiaa Data (wadiaa-e1cfb)
     const firebaseConfig = {
       apiKey: "AIzaSyC7no9G8E9uhrmeRTc7_iI5MlV6dq16gBI",
       authDomain: "wadiaa-e1cfb.firebaseapp.com",
@@ -453,7 +474,6 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    // الخانة المستقلة في Firestore لحسابات مديري تطبيق وديعة للحسابات فقط
     const APP_ADMINS_COLLECTION = "wadiaa_connect_admins";
     const DAILY_RATE_DZD = 6;
 
@@ -475,6 +495,8 @@
       gearBtn: document.getElementById("gearBtn"),
       gearMenu: document.getElementById("gearMenu"),
       currentUserEmail: document.getElementById("currentUserEmail"),
+      counterStateBadge: document.getElementById("counterStateBadge"),
+      toggleCounterBtn: document.getElementById("toggleCounterBtn"),
       logoutBtn: document.getElementById("logoutBtn"),
       refreshBtn: document.getElementById("refreshBtn"),
       openAllStudentsModalBtn: document.getElementById("openAllStudentsModalBtn"),
@@ -514,10 +536,16 @@
 
     let currentUser = null;
     let allAccounts = [];
+    let globalCounterValue = 0;
+    let counterRunning = true;
     let busyId = null;
     let isBulkBusy = false;
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
+
+    function buildSuspensionMessage(amountDzd) {
+      return `هذا الحساب معطل بسبب الاشتراك السنوي يرجى التوجه إلى إدارة المدرسة ودفع المبلغ — آخر ثمن في العداد: ${formatMoney(amountDzd)}`;
+    }
 
     function showAuthError(msg) {
       els.authError.textContent = msg;
@@ -602,8 +630,24 @@
         name: d.name ?? d.fullName ?? "بدون اسم",
         pin: d.pin ?? d.teacherPin ?? "",
         amountDzd: Number(d.amountDzd) || 0,
-        enabled: d.enabled !== false
+        lastCounterDzd: Number(d.lastCounterDzd ?? d.amountDzd) || 0,
+        enabled: d.enabled !== false,
+        suspensionMessage: d.suspensionMessage || ""
       };
+    }
+
+    function updateCounterUi() {
+      if (counterRunning) {
+        els.counterStateBadge.textContent = "يعمل";
+        els.counterStateBadge.className = "status-badge active";
+        els.toggleCounterBtn.textContent = "إيقاف العداد";
+        els.toggleCounterBtn.className = "warn";
+      } else {
+        els.counterStateBadge.textContent = "متوقف";
+        els.counterStateBadge.className = "status-badge paused";
+        els.toggleCounterBtn.textContent = "تشغيل العداد";
+        els.toggleCounterBtn.className = "ok";
+      }
     }
 
     function updateGlobalBadge() {
@@ -705,6 +749,32 @@
       els.studentDetailsModal.classList.add("open");
     }
 
+    function renderAccountCard(acc, isModal = false) {
+      const active = isAccountActive(acc);
+      const disabled = busyId === acc.key || isBulkBusy ? "disabled" : "";
+      const dateChipClass = acc.renewalCount > 0 && acc.renewalDate ? "date-chip renew" : "date-chip";
+      const msgHtml = !active
+        ? `<div class="account-msg">${escapeHtml(acc.suspensionMessage || buildSuspensionMessage(acc.lastCounterDzd ?? acc.amountDzd))}</div>`
+        : "";
+      return `
+        <div class="account-card" data-details-key="${escapeHtml(acc.key)}">
+          <div class="account-top">
+            <strong>${escapeHtml(acc.name)}</strong>
+            <span class="code-tag">${escapeHtml(getSchoolPinLabel(acc))}</span>
+            <span class="money-tag">${escapeHtml(formatMoney(acc.amountDzd))}</span>
+            ${!isModal ? `<span class="${dateChipClass}">${escapeHtml(getDisplayDateLabel(acc))}</span>` : ""}
+            <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : (isModal ? "موقوف" : "غير مفعّل")}</span>
+          </div>
+          ${msgHtml}
+          <div class="actions">
+            <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تفعيل</button>
+            <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف</button>
+            <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>${isModal ? "حذف" : "حذف نهائي"}</button>
+          </div>
+        </div>
+      `;
+    }
+
     function renderAll() {
       const f = getActiveFilters();
       if (!currentUser || !hasAnyFilter(f)) {
@@ -721,27 +791,7 @@
         els.studentsList.innerHTML = `<div class="account-card"><div>لا توجد نتائج مطابقة.</div></div>`;
         return;
       }
-      els.studentsList.innerHTML = filtered.map((acc) => {
-        const active = isAccountActive(acc);
-        const disabled = busyId === acc.key || isBulkBusy ? "disabled" : "";
-        const dateChipClass = acc.renewalCount > 0 && acc.renewalDate ? "date-chip renew" : "date-chip";
-        return `
-          <div class="account-card" data-details-key="${escapeHtml(acc.key)}">
-            <div class="account-top">
-              <strong>${escapeHtml(acc.name)}</strong>
-              <span class="code-tag">${escapeHtml(getSchoolPinLabel(acc))}</span>
-              <span class="money-tag">${escapeHtml(formatMoney(acc.amountDzd))}</span>
-              <span class="${dateChipClass}">${escapeHtml(getDisplayDateLabel(acc))}</span>
-              <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : "غير مفعّل"}</span>
-            </div>
-            <div class="actions">
-              <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تفعيل</button>
-              <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف</button>
-              <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>حذف نهائي</button>
-            </div>
-          </div>
-        `;
-      }).join("");
+      els.studentsList.innerHTML = filtered.map((acc) => renderAccountCard(acc, false)).join("");
     }
 
     function renderAllStudentsModal() {
@@ -755,25 +805,7 @@
         els.allStudentsModalList.innerHTML = `<div class="account-card"><div>لا يوجد تلاميذ مسجلون.</div></div>`;
         return;
       }
-      els.allStudentsModalList.innerHTML = list.map((acc) => {
-        const active = isAccountActive(acc);
-        const disabled = busyId === acc.key || isBulkBusy ? "disabled" : "";
-        return `
-          <div class="account-card" data-details-key="${escapeHtml(acc.key)}">
-            <div class="account-top">
-              <strong>${escapeHtml(acc.name)}</strong>
-              <span class="code-tag">${escapeHtml(getSchoolPinLabel(acc))}</span>
-              <span class="money-tag">${escapeHtml(formatMoney(acc.amountDzd))}</span>
-              <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : "موقوف"}</span>
-            </div>
-            <div class="actions">
-              <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تفعيل</button>
-              <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف</button>
-              <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>حذف</button>
-            </div>
-          </div>
-        `;
-      }).join("");
+      els.allStudentsModalList.innerHTML = list.map((acc) => renderAccountCard(acc, true)).join("");
     }
 
     async function loadStudents() {
@@ -783,9 +815,15 @@
         getDoc(doc(db, "settings", "global")).catch(() => null)
       ]);
       allAccounts = snap.docs.map(normalizeStudent);
-      if (settingsSnap && settingsSnap.exists() && settingsSnap.data().amountDzd !== undefined) {
-        els.globalCounterInput.placeholder = `الحالي: ${settingsSnap.data().amountDzd} دج`;
+      if (settingsSnap && settingsSnap.exists()) {
+        const sData = settingsSnap.data() || {};
+        if (sData.amountDzd !== undefined) {
+          globalCounterValue = Number(sData.amountDzd) || 0;
+          els.globalCounterInput.placeholder = `الحالي: ${globalCounterValue} دج`;
+        }
+        counterRunning = sData.counterRunning !== false;
       }
+      updateCounterUi();
       refreshHeaderTotals();
       updateGlobalBadge();
       renderAll();
@@ -800,10 +838,25 @@
       renderAllStudentsModal();
       try {
         const ref = doc(db, "students", id);
+        const target = allAccounts.find((a) => a.key === id);
         if (action === "activate") {
-          await updateDoc(ref, { enabled: true });
+          await updateDoc(ref, {
+            enabled: true,
+            accountStatus: "active",
+            subscriptionSuspended: false,
+            suspensionMessage: "",
+            activationDate: serverTimestamp()
+          });
         } else if (action === "suspend") {
-          await updateDoc(ref, { enabled: false });
+          const lastAmount = Number(target?.amountDzd) || 0;
+          await updateDoc(ref, {
+            enabled: false,
+            accountStatus: "suspended_annual_subscription",
+            subscriptionSuspended: true,
+            lastCounterDzd: lastAmount,
+            suspensionMessage: buildSuspensionMessage(lastAmount),
+            suspendedAt: serverTimestamp()
+          });
         } else if (action === "delete") {
           await deleteDoc(ref);
         }
@@ -818,20 +871,68 @@
       }
     }
 
-    async function runBulkStatus(enabled) {
+    async function runBulkStatus(enabled, mode = "scope") {
       if (!currentUser) return;
       const filtered = getFilteredAccounts(getActiveFilters());
-      const targets = hasAnyFilter(getActiveFilters()) ? filtered : allAccounts;
+      const targets = mode === "all"
+        ? allAccounts
+        : (hasAnyFilter(getActiveFilters()) ? filtered : allAccounts);
       if (!targets.length) return showToast("لا توجد حسابات لتحديثها");
+
       isBulkBusy = true;
       try {
         const batch = writeBatch(db);
+        const baseAmount = mode === "all" ? globalCounterValue : null;
+
+        if (mode === "all") {
+          batch.set(
+            doc(db, "settings", "global"),
+            {
+              amountDzd: baseAmount,
+              counterRunning: enabled,
+              updatedAt: serverTimestamp()
+            },
+            { merge: true }
+          );
+        }
+
         targets.forEach((acc) => {
-          batch.update(doc(db, "students", acc.key), { enabled });
+          const ref = doc(db, "students", acc.key);
+          if (enabled) {
+            const payload = {
+              enabled: true,
+              accountStatus: "active",
+              subscriptionSuspended: false,
+              suspensionMessage: "",
+              activationDate: serverTimestamp()
+            };
+            if (mode === "all") {
+              payload.amountDzd = baseAmount;
+              payload.lastCounterDzd = baseAmount;
+              payload.counterRunning = true;
+            }
+            batch.update(ref, payload);
+          } else {
+            const counterVal = mode === "all" ? baseAmount : (Number(acc.amountDzd) || 0);
+            const payload = {
+              enabled: false,
+              accountStatus: "suspended_annual_subscription",
+              subscriptionSuspended: true,
+              lastCounterDzd: counterVal,
+              suspensionMessage: buildSuspensionMessage(counterVal),
+              suspendedAt: serverTimestamp()
+            };
+            if (mode === "all") {
+              payload.amountDzd = baseAmount;
+              payload.counterRunning = false;
+            }
+            batch.update(ref, payload);
+          }
         });
+
         await batch.commit();
         await loadStudents();
-        showToast(enabled ? "تم تفعيل الحسابات" : "تم إيقاف الحسابات");
+        showToast(enabled ? "تم تفعيل الحسابات وتشغيل العداد" : "تم إيقاف الحسابات وضبط العداد");
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
@@ -853,12 +954,60 @@
           { merge: true }
         );
         allAccounts.forEach((acc) => {
-          batch.update(doc(db, "students", acc.key), { amountDzd });
+          batch.update(doc(db, "students", acc.key), {
+            amountDzd,
+            lastCounterDzd: amountDzd
+          });
         });
         await batch.commit();
+        globalCounterValue = amountDzd;
         els.globalCounterInput.value = "";
+        els.gearMenu.classList.remove("open");
         await loadStudents();
         showToast(`تم تحديث العداد لجميع الحسابات (${allAccounts.length})`);
+      } catch (err) {
+        showToast("خطأ: " + err.message);
+      } finally {
+        isBulkBusy = false;
+      }
+    });
+
+    els.toggleCounterBtn.addEventListener("click", async () => {
+      if (!currentUser) return;
+      const nextRunning = !counterRunning;
+      const typedVal = els.globalCounterInput.value.trim();
+      const targetAmount = typedVal !== "" && !Number.isNaN(Number(typedVal)) && Number(typedVal) >= 0
+        ? Number(typedVal)
+        : globalCounterValue;
+
+      isBulkBusy = true;
+      try {
+        const batch = writeBatch(db);
+        batch.set(
+          doc(db, "settings", "global"),
+          {
+            amountDzd: targetAmount,
+            counterRunning: nextRunning,
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+        allAccounts.forEach((acc) => {
+          const payload = { counterRunning: nextRunning };
+          if (nextRunning) {
+            payload.amountDzd = targetAmount;
+            payload.lastCounterDzd = targetAmount;
+          } else {
+            payload.lastCounterDzd = Number(acc.amountDzd) || 0;
+          }
+          batch.update(doc(db, "students", acc.key), payload);
+        });
+        await batch.commit();
+        globalCounterValue = targetAmount;
+        counterRunning = nextRunning;
+        els.gearMenu.classList.remove("open");
+        await loadStudents();
+        showToast(nextRunning ? "تم تشغيل العداد اليومي على كل الحسابات" : "تم إيقاف العداد اليومي على كل الحسابات");
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
@@ -892,10 +1041,10 @@
     els.modalFilterInput.addEventListener("input", renderAllStudentsModal);
     els.closeDetailsModalBtn.addEventListener("click", () => els.studentDetailsModal.classList.remove("open"));
 
-    els.activateAllBtn.addEventListener("click", () => runBulkStatus(true));
-    els.suspendAllBtn.addEventListener("click", () => runBulkStatus(false));
-    els.activateScopeBtn.addEventListener("click", () => runBulkStatus(true));
-    els.suspendScopeBtn.addEventListener("click", () => runBulkStatus(false));
+    els.activateAllBtn.addEventListener("click", () => runBulkStatus(true, "all"));
+    els.suspendAllBtn.addEventListener("click", () => runBulkStatus(false, "all"));
+    els.activateScopeBtn.addEventListener("click", () => runBulkStatus(true, "scope"));
+    els.suspendScopeBtn.addEventListener("click", () => runBulkStatus(false, "scope"));
 
     els.toggleStudentsBox.addEventListener("click", () => els.studentsBoxBody.classList.toggle("open"));
     els.gearBtn.addEventListener("click", (e) => { e.stopPropagation(); els.gearMenu.classList.toggle("open"); });
@@ -911,7 +1060,6 @@
       renderAll();
     });
 
-    // تسجيل الدخول
     els.loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearAuthError();
@@ -924,7 +1072,6 @@
       }
     });
 
-    // إنشاء حساب جديد وتخزينه في الخانة المستقلة wadiaa_connect_admins
     els.signupForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearAuthError();
@@ -965,7 +1112,6 @@
       }
     });
 
-    // التحقق من الصلاحية عند تغير حالة المستخدم
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         currentUser = null;
@@ -976,7 +1122,6 @@
       }
 
       try {
-        // التحقق أن الحساب مسجل في الخانة المستقلة الخاصة بالتطبيق فقط
         const adminDoc = await getDoc(doc(db, APP_ADMINS_COLLECTION, user.uid));
         if (!adminDoc.exists()) {
           await signOut(auth);
