@@ -615,6 +615,14 @@
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
 
+    function getActiveCounterRate() {
+      const typed = Number(els.globalCounterInput.value);
+      if (els.globalCounterInput.value.trim() !== "" && !Number.isNaN(typed) && typed >= 0) {
+        return typed;
+      }
+      return globalCounterValue > 0 ? globalCounterValue : DAILY_RATE_DZD;
+    }
+
     async function commitBatches(operations) {
       for (let i = 0; i < operations.length; i += BATCH_LIMIT) {
         const batch = writeBatch(db);
@@ -636,14 +644,14 @@
       const numericAmount = Number(amountDzd) || 0;
       const formatted = formatMoney(numericAmount);
       if (!externalSuspensionTemplate) {
-        return `الحساب موقوف — المبلغ المسجّل في الحساب: ${formatted}`;
+        return `الحساب موقوف — المبلغ المسجّل والمطلوب: ${formatted}`;
       }
       const rendered = externalSuspensionTemplate
         .replaceAll("{amount}", formatted)
         .replaceAll("{amountDzd}", String(numericAmount));
       return rendered.includes(formatted) || rendered.includes(String(numericAmount))
         ? rendered
-        : `${rendered} (${formatted})`;
+        : `${rendered} — المبلغ المطلوب: ${formatted}`;
     }
 
     function mapAuthError(err) {
@@ -1042,18 +1050,22 @@
           });
           showToast("تم تحديث عداد الحساب");
         } else if (action === "activate") {
-          const rate = globalCounterValue > 0 ? globalCounterValue : (Number(target?.dailyRate) || DAILY_RATE_DZD);
+          const rate = getActiveCounterRate();
           await updateDoc(ref, {
             enabled: true,
             accountStatus: "active",
             subscriptionSuspended: false,
             suspensionMessage: "",
             dailyRate: rate,
+            amountDzd: rate,
+            lastCounterDzd: rate,
+            counterBaseDzd: rate,
             counterRunning: true,
             counterSegmentStart: serverTimestamp(),
-            activationDate: serverTimestamp()
+            activationDate: serverTimestamp(),
+            renewalDate: serverTimestamp()
           });
-          showToast("تم تشغيل الحساب والعداد");
+          showToast(`تم تشغيل الحساب وإرجاع عداده إلى ${formatMoney(rate)}`);
         } else if (action === "suspend") {
           const lastAmount = Number(target?.amountDzd) || 0;
           await updateDoc(ref, {
@@ -1101,14 +1113,19 @@
 
       isBulkBusy = true;
       try {
-        const rate = globalCounterValue > 0 ? globalCounterValue : DAILY_RATE_DZD;
+        const rate = getActiveCounterRate();
         const ops = [];
 
         if (mode === "all") {
           ops.push({
             type: "set",
             ref: doc(db, "settings", "global"),
-            data: { dailyRate: rate, counterRunning: enabled, updatedAt: serverTimestamp() },
+            data: {
+              dailyRate: rate,
+              counterRunning: enabled,
+              counterStoppedAt: enabled ? null : serverTimestamp(),
+              updatedAt: serverTimestamp()
+            },
             options: { merge: true }
           });
         }
@@ -1125,9 +1142,13 @@
                 subscriptionSuspended: false,
                 suspensionMessage: "",
                 counterRunning: true,
+                dailyRate: rate,
+                amountDzd: rate,
+                lastCounterDzd: rate,
+                counterBaseDzd: rate,
                 counterSegmentStart: serverTimestamp(),
-                dailyRate: mode === "all" ? rate : (Number(acc.dailyRate) || rate),
-                activationDate: serverTimestamp()
+                activationDate: serverTimestamp(),
+                renewalDate: serverTimestamp()
               }
             });
           } else {
@@ -1149,7 +1170,23 @@
         });
 
         await commitBatches(ops);
-        showToast(enabled ? "تم تفعيل الحسابات وتشغيل العداد" : "تم إيقاف الحسابات مع ذكر مبلغ كل حساب");
+        if (mode === "all") {
+          counterRunning = enabled;
+          if (!enabled) {
+            const stopNowMs = Date.now();
+            counterStoppedAtMs = stopNowMs;
+            localStorage.setItem(COUNTER_STOPPED_AT_KEY, String(stopNowMs));
+          } else {
+            counterStoppedAtMs = null;
+            localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
+          }
+          updateCounterUi();
+        }
+        showToast(
+          enabled
+            ? `تم تفعيل الحسابات وإرجاع عدادها إلى ${formatMoney(rate)}`
+            : "تم إيقاف الحسابات مع ذكر المبلغ المطلوب لكل حساب"
+        );
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
@@ -1197,8 +1234,10 @@
         await commitBatches(ops);
         globalCounterValue = dailyRate;
         counterStoppedAtMs = null;
+        counterRunning = true;
         localStorage.setItem(COUNTER_STORAGE_KEY, String(dailyRate));
         localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
+        updateCounterUi();
         showToast(`تمت إعادة ضبط العداد على جميع الحسابات (${allAccounts.length})`);
       } catch (err) {
         showToast("خطأ: " + err.message);
@@ -1210,10 +1249,7 @@
     els.toggleCounterBtn.addEventListener("click", async () => {
       if (!currentUser) return;
       const nextRunning = !counterRunning;
-      const typedVal = els.globalCounterInput.value.trim();
-      const targetRate = typedVal !== "" && !Number.isNaN(Number(typedVal)) && Number(typedVal) >= 0
-        ? Number(typedVal)
-        : (globalCounterValue || DAILY_RATE_DZD);
+      const targetRate = getActiveCounterRate();
       const stopNowMs = Date.now();
 
       isBulkBusy = true;
