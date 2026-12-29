@@ -531,11 +531,13 @@
       loginForm: document.getElementById("loginForm"),
       loginEmail: document.getElementById("loginEmail"),
       loginPass: document.getElementById("loginPass"),
+      loginSubmitBtn: document.getElementById("loginSubmitBtn"),
       signupForm: document.getElementById("signupForm"),
       signupFullName: document.getElementById("signupFullName"),
       signupEmail: document.getElementById("signupEmail"),
       signupPass1: document.getElementById("signupPass1"),
       signupPass2: document.getElementById("signupPass2"),
+      signupSubmitBtn: document.getElementById("signupSubmitBtn"),
 
       gearBtn: document.getElementById("gearBtn"),
       gearMenu: document.getElementById("gearMenu"),
@@ -606,6 +608,21 @@
       return externalSuspensionTemplate
         .replaceAll("{amount}", formatted)
         .replaceAll("{amountDzd}", String(Number(amountDzd) || 0));
+    }
+
+    function mapAuthError(err) {
+      switch (err?.code) {
+        case "auth/email-already-in-use":
+          return "هذا البريد الإلكتروني مسجل مسبقاً.";
+        case "auth/invalid-email":
+          return "صيغة البريد الإلكتروني غير صحيحة.";
+        case "auth/weak-password":
+          return "كلمة السر ضعيفة، يجب أن تكون 6 أحرف على الأقل.";
+        case "auth/too-many-requests":
+          return "تمت محاولات كثيرة، يرجى الانتظار قليلاً ثم المحاولة.";
+        default:
+          return "تعذر إتمام العملية، تحقق من البيانات أو الاتصال.";
+      }
     }
 
     function showAuthError(msg) {
@@ -1133,10 +1150,13 @@
       clearAuthError();
       const email = els.loginEmail.value.trim().toLowerCase();
       const pass = els.loginPass.value;
+      els.loginSubmitBtn.disabled = true;
       try {
         await signInWithEmailAndPassword(auth, email, pass);
       } catch (_) {
         showAuthError("البريد الإلكتروني أو كلمة السر غير صحيحة.");
+      } finally {
+        els.loginSubmitBtn.disabled = false;
       }
     });
 
@@ -1152,6 +1172,7 @@
       if (pass1 !== pass2) return showAuthError("كلمتا السر غير متطابقتين.");
       if (pass1.length < 6) return showAuthError("يجب أن تتكون كلمة السر من 6 أحرف على الأقل.");
 
+      els.signupSubmitBtn.disabled = true;
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, pass1);
         await updateProfile(cred.user, { displayName: fullName });
@@ -1166,7 +1187,9 @@
         await sendEmailVerification(cred.user);
         showToast("تم إرسال رابط التأكيد إلى بريدك الإلكتروني");
       } catch (err) {
-        showAuthError(err.message);
+        showAuthError(mapAuthError(err));
+      } finally {
+        els.signupSubmitBtn.disabled = false;
       }
     });
 
@@ -1194,7 +1217,7 @@
         await sendEmailVerification(auth.currentUser);
         showToast("تمت إعادة إرسال رابط التأكيد إلى بريدك الإلكتروني");
       } catch (err) {
-        showToast("تعذر إرسال الرابط: " + err.message);
+        showToast("تعذر إرسال الرابط: " + mapAuthError(err));
       }
     });
 
