@@ -102,8 +102,8 @@
     .gear-group { display: inline-flex; gap: 6px; align-items: center; position: relative; }
     .gear-wrap { position: relative; }
     .gear-menu {
-      display: none; position: fixed; right: 14px; left: 14px; top: 64px; max-width: 360px; margin-inline-start: auto;
-      max-height: 75vh; overflow-y: auto;
+      display: none; position: fixed; right: 14px; left: 14px; top: 64px; max-width: 390px; margin-inline-start: auto;
+      max-height: 78vh; overflow-y: auto;
       background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
       padding: 14px; z-index: 90; box-shadow: 0 12px 30px rgba(0,0,0,.6);
       flex-direction: column; gap: 10px;
@@ -114,6 +114,12 @@
       padding: 10px; display: flex; flex-direction: column; gap: 8px;
     }
     .gear-section label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+    .gear-row-inline { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .gear-countdown {
+      font-size: 12px; color: #93c5fd; background: rgba(37, 99, 235, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.3); border-radius: 8px; padding: 6px 10px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
     .gear-divider { height: 1px; background: var(--line); margin: 2px 0; }
     .user-email { font-size: 12px; color: var(--muted); word-break: break-all; }
     input, button { border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px; }
@@ -245,7 +251,7 @@
       display: none; z-index: 200; max-width: 90vw;
     }
     @media (max-width: 760px) {
-      .unified-grid, .detail-grid { grid-template-columns: 1fr; }
+      .unified-grid, .detail-grid, .gear-row-inline { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -335,11 +341,22 @@
                   <span>حالة العداد اليومي</span>
                   <span class="status-badge active" id="counterStateBadge">يعمل</span>
                 </div>
+                <div class="gear-countdown">
+                  <span>متبقي لليوم التالي</span>
+                  <strong id="nextDayCountdown">--:--:--</strong>
+                </div>
                 <button id="toggleCounterBtn" class="warn" type="button">إيقاف العداد</button>
               </div>
 
+              <div class="gear-section">
+                <span style="font-size:12px; color:var(--muted);">التحكم الجماعي بكل الحسابات</span>
+                <div class="gear-row-inline">
+                  <button id="gearActivateAllBtn" class="ok" type="button">تفعيل كل الحسابات</button>
+                  <button id="gearSuspendAllBtn" class="warn" type="button">إيقاف كل الحسابات</button>
+                </div>
+              </div>
+
               <div class="gear-divider"></div>
-              <button id="refreshBtn" class="secondary" type="button">مزامنة فورية</button>
               <button id="logoutBtn" class="danger" type="button">تسجيل الخروج</button>
             </div>
           </div>
@@ -467,6 +484,7 @@
       getDoc,
       setDoc,
       updateDoc,
+      deleteDoc,
       writeBatch,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -521,9 +539,11 @@
       gearMenu: document.getElementById("gearMenu"),
       currentUserEmail: document.getElementById("currentUserEmail"),
       counterStateBadge: document.getElementById("counterStateBadge"),
+      nextDayCountdown: document.getElementById("nextDayCountdown"),
       toggleCounterBtn: document.getElementById("toggleCounterBtn"),
+      gearActivateAllBtn: document.getElementById("gearActivateAllBtn"),
+      gearSuspendAllBtn: document.getElementById("gearSuspendAllBtn"),
       logoutBtn: document.getElementById("logoutBtn"),
-      refreshBtn: document.getElementById("refreshBtn"),
       openAllStudentsModalBtn: document.getElementById("openAllStudentsModalBtn"),
       totalPupilsCount: document.getElementById("totalPupilsCount"),
       totalMoneyCount: document.getElementById("totalMoneyCount"),
@@ -568,6 +588,7 @@
     let isBulkBusy = false;
     let unsubStudents = null;
     let unsubSettings = null;
+    let countdownTimer = null;
 
     if (globalCounterValue > 0) {
       els.globalCounterInput.value = String(globalCounterValue);
@@ -581,11 +602,17 @@
     }
 
     function buildExternalSuspensionMessage(amountDzd) {
-      if (!externalSuspensionTemplate) return "";
-      const formatted = formatMoney(amountDzd);
-      return externalSuspensionTemplate
+      const numericAmount = Number(amountDzd) || 0;
+      const formatted = formatMoney(numericAmount);
+      if (!externalSuspensionTemplate) {
+        return `الحساب موقوف — المبلغ المسجّل في الحساب: ${formatted}`;
+      }
+      const rendered = externalSuspensionTemplate
         .replaceAll("{amount}", formatted)
-        .replaceAll("{amountDzd}", String(Number(amountDzd) || 0));
+        .replaceAll("{amountDzd}", String(numericAmount));
+      return rendered.includes(formatted) || rendered.includes(String(numericAmount))
+        ? rendered
+        : `${rendered} (${formatted})`;
     }
 
     function mapAuthError(err) {
@@ -656,6 +683,21 @@
       const diff = Math.floor((endDay - startDay) / (1000 * 60 * 60 * 24));
       return Math.max(1, diff + 1);
     }
+    function updateNextDayCountdown() {
+      const now = new Date();
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+      const diffMs = Math.max(0, nextMidnight - now);
+      const totalSec = Math.floor(diffMs / 1000);
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      els.nextDayCountdown.textContent = counterRunning ? `${h}:${m}:${s}` : "متوقف";
+    }
+    function startCountdownLoop() {
+      if (countdownTimer) clearInterval(countdownTimer);
+      updateNextDayCountdown();
+      countdownTimer = setInterval(updateNextDayCountdown, 1000);
+    }
     function showToast(msg) {
       els.toast.textContent = msg;
       els.toast.style.display = "block";
@@ -717,6 +759,7 @@
         els.toggleCounterBtn.textContent = "تشغيل العداد";
         els.toggleCounterBtn.className = "ok";
       }
+      updateNextDayCountdown();
     }
 
     function updateGlobalBadge() {
@@ -829,16 +872,16 @@
             <strong>${escapeHtml(acc.name)}</strong>
             <span class="code-tag">${escapeHtml(getSchoolPinLabel(acc))}</span>
             <span class="money-tag">${escapeHtml(formatMoney(acc.amountDzd))}</span>
-            ${!isModal ? `<span class="${dateChipClass}">${escapeHtml(getDisplayDateLabel(acc))}</span>` : ""}
-            <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : (isModal ? "موقوف" : "غير مفعّل")}</span>
+            <span class="${dateChipClass}">${escapeHtml(getDisplayDateLabel(acc))}</span>
+            <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : "غير مفعّل"}</span>
           </div>
           ${msgHtml}
           <div class="actions">
             <input class="inline-amount" type="number" min="0" step="1" data-amount-key="${escapeHtml(acc.key)}" value="${Number(acc.amountDzd) || 0}" ${disabled} />
             <button class="secondary" data-action="save-amount" data-key="${escapeHtml(acc.key)}" ${disabled}>حفظ العداد</button>
-            <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تفعيل</button>
-            <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف</button>
-            <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>${isModal ? "حذف" : "حذف نهائي"}</button>
+            <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تشغيل الحساب</button>
+            <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف الحساب</button>
+            <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>حذف نهائي</button>
           </div>
         </div>
       `;
@@ -875,11 +918,13 @@
     function stopRealtimeListeners() {
       if (typeof unsubStudents === "function") { unsubStudents(); unsubStudents = null; }
       if (typeof unsubSettings === "function") { unsubSettings(); unsubSettings = null; }
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
     }
 
     function startRealtimeListeners() {
       stopRealtimeListeners();
       if (!currentUser) return;
+      startCountdownLoop();
 
       unsubStudents = onSnapshot(collection(db, "students"), (snap) => {
         allAccounts = snap.docs.map(normalizeStudent);
@@ -940,7 +985,7 @@
             counterSegmentStart: serverTimestamp(),
             activationDate: serverTimestamp()
           });
-          showToast("تم تفعيل الحساب وتشغيل العداد");
+          showToast("تم تشغيل الحساب والعداد");
         } else if (action === "suspend") {
           const lastAmount = Number(target?.amountDzd) || 0;
           await updateDoc(ref, {
@@ -952,12 +997,22 @@
             suspensionMessage: buildExternalSuspensionMessage(lastAmount),
             suspendedAt: serverTimestamp()
           });
-          showToast("تم إيقاف الحساب وتجميد العداد");
+          showToast(`تم إيقاف الحساب وتوثيق مبلغه (${formatMoney(lastAmount)})`);
         } else if (action === "delete") {
-          const res = await deleteStudentAccountFn({ studentDocId: id });
-          showToast(res.data?.authDeleted
-            ? "تم حذف الحساب من Firestore ومن Authentication بنجاح"
-            : "تم حذف الحساب من Firestore");
+          allAccounts = allAccounts.filter((a) => a.key !== id);
+          refreshHeaderTotals();
+          updateGlobalBadge();
+          renderAll();
+          renderAllStudentsModal();
+          try {
+            const res = await deleteStudentAccountFn({ studentDocId: id });
+            showToast(res.data?.authDeleted
+              ? "تم حذف الحساب وماله من Firestore ومن Authentication"
+              : "تم حذف الحساب وماله من Firestore");
+          } catch (_) {
+            await deleteDoc(ref);
+            showToast("تم حذف الحساب وماله من Firestore");
+          }
         }
       } catch (err) {
         showToast("خطأ: " + (err.message || err.code || err));
@@ -1017,7 +1072,7 @@
         });
 
         await batch.commit();
-        showToast(enabled ? "تم تفعيل الحسابات وتشغيل العداد" : "تم إيقاف الحسابات وتجميد العداد");
+        showToast(enabled ? "تم تفعيل الحسابات وتشغيل العداد" : "تم إيقاف الحسابات مع ذكر مبلغ كل حساب");
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
@@ -1050,7 +1105,6 @@
         await batch.commit();
         globalCounterValue = dailyRate;
         localStorage.setItem(COUNTER_STORAGE_KEY, String(dailyRate));
-        els.gearMenu.classList.remove("open");
         showToast(`تم تطبيق العداد على جميع الحسابات (${allAccounts.length})`);
       } catch (err) {
         showToast("خطأ: " + err.message);
@@ -1086,7 +1140,6 @@
         localStorage.setItem(COUNTER_STORAGE_KEY, String(targetRate));
         counterRunning = nextRunning;
         updateCounterUi();
-        els.gearMenu.classList.remove("open");
         showToast(nextRunning ? "تم تشغيل العداد اليومي على كل الحسابات" : "تم إيقاف العداد اليومي وتجميد الأرصدة");
       } catch (err) {
         showToast("خطأ: " + err.message);
@@ -1127,11 +1180,17 @@
 
     els.activateAllBtn.addEventListener("click", () => runBulkStatus(true, "all"));
     els.suspendAllBtn.addEventListener("click", () => runBulkStatus(false, "all"));
+    els.gearActivateAllBtn.addEventListener("click", () => runBulkStatus(true, "all"));
+    els.gearSuspendAllBtn.addEventListener("click", () => runBulkStatus(false, "all"));
     els.activateScopeBtn.addEventListener("click", () => runBulkStatus(true, "scope"));
     els.suspendScopeBtn.addEventListener("click", () => runBulkStatus(false, "scope"));
 
     els.toggleStudentsBox.addEventListener("click", () => els.studentsBoxBody.classList.toggle("open"));
-    els.gearBtn.addEventListener("click", (e) => { e.stopPropagation(); els.gearMenu.classList.toggle("open"); });
+    els.gearBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      els.gearMenu.classList.toggle("open");
+      updateNextDayCountdown();
+    });
     document.addEventListener("click", () => els.gearMenu.classList.remove("open"));
     els.gearMenu.addEventListener("click", (e) => e.stopPropagation());
 
@@ -1223,12 +1282,6 @@
 
     els.verifyLogoutBtn.addEventListener("click", () => { stopRealtimeListeners(); signOut(auth); });
     els.logoutBtn.addEventListener("click", () => { stopRealtimeListeners(); signOut(auth); });
-
-    els.refreshBtn.addEventListener("click", () => {
-      els.gearMenu.classList.remove("open");
-      startRealtimeListeners();
-      showToast("المزامنة اللحظية مفعّلة تلقائياً");
-    });
 
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
