@@ -60,22 +60,9 @@
       cursor: pointer;
       font-weight: 700;
     }
-    .auth-tab.active {
-      background: var(--primary);
-      color: #fff;
-    }
-    .auth-form {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .auth-form label {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 13px;
-      color: var(--muted);
-    }
+    .auth-tab.active { background: var(--primary); color: #fff; }
+    .auth-form { display: flex; flex-direction: column; gap: 12px; }
+    .auth-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
     .auth-error {
       background: rgba(220, 38, 38, 0.16);
       border: 1px solid rgba(248, 113, 113, 0.35);
@@ -95,20 +82,14 @@
       font-size: 12px;
       font-weight: 700;
     }
-    .verify-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
+    .verify-actions { display: flex; flex-direction: column; gap: 8px; }
 
     .header {
       display: flex; flex-direction: column; gap: 10px;
       background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
       position: sticky; top: 8px; z-index: 50;
     }
-    .header-top-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    }
+    .header-top-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .header h1 { margin: 0; font-size: 19px; }
     .top-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
     .totals-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -135,9 +116,7 @@
     .gear-section label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
     .gear-divider { height: 1px; background: var(--line); margin: 2px 0; }
     .user-email { font-size: 12px; color: var(--muted); word-break: break-all; }
-    input, button {
-      border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px;
-    }
+    input, button { border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px; }
     input { background: var(--card); color: var(--text); outline: none; }
     input:focus { border-color: var(--primary); }
     button { cursor: pointer; font-weight: 600; color: #fff; background: var(--primary); border: none; }
@@ -227,7 +206,8 @@
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .badge.active { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
     .badge.suspended { background: rgba(220, 38, 38, 0.2); color: #f87171; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .inline-amount { width: 120px; padding: 7px 10px; font-size: 13px; }
 
     .modal-backdrop {
       display: none; position: fixed; inset: 0; z-index: 120;
@@ -246,9 +226,7 @@
       border-bottom: 1px solid var(--line); padding-bottom: 10px;
     }
     .modal-head h2 { margin: 0; font-size: 17px; }
-    .detail-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
-    }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .detail-item {
       background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
       display: flex; flex-direction: column; gap: 4px;
@@ -486,6 +464,7 @@
       collection,
       onSnapshot,
       doc,
+      getDoc,
       setDoc,
       updateDoc,
       writeBatch,
@@ -538,7 +517,6 @@
       signupPass1: document.getElementById("signupPass1"),
       signupPass2: document.getElementById("signupPass2"),
       signupSubmitBtn: document.getElementById("signupSubmitBtn"),
-
       gearBtn: document.getElementById("gearBtn"),
       gearMenu: document.getElementById("gearMenu"),
       currentUserEmail: document.getElementById("currentUserEmail"),
@@ -711,6 +689,22 @@
       };
     }
 
+    async function ensureAdminRecord(user) {
+      if (!user?.uid || !user?.email) return;
+      const adminRef = doc(db, APP_ADMINS_COLLECTION, user.uid);
+      const snap = await getDoc(adminRef);
+      if (!snap.exists()) {
+        await setDoc(adminRef, {
+          uid: user.uid,
+          fullName: user.displayName || user.email.split("@")[0],
+          email: user.email,
+          role: "admin",
+          source: "wadiaa_connect",
+          createdAt: serverTimestamp()
+        });
+      }
+    }
+
     function updateCounterUi() {
       if (counterRunning) {
         els.counterStateBadge.textContent = "يعمل";
@@ -741,9 +735,7 @@
       }
     }
     function getDisplayDateLabel(acc) {
-      if (acc.renewalCount > 0 && acc.renewalDate) {
-        return `تاريخ التجديد: ${formatDateOnly(acc.renewalDate)}`;
-      }
+      if (acc.renewalCount > 0 && acc.renewalDate) return `تاريخ التجديد: ${formatDateOnly(acc.renewalDate)}`;
       return `تاريخ الإنشاء: ${formatDateOnly(acc.createdAt)}`;
     }
     function getSchoolPinLabel(acc) {
@@ -842,6 +834,8 @@
           </div>
           ${msgHtml}
           <div class="actions">
+            <input class="inline-amount" type="number" min="0" step="1" data-amount-key="${escapeHtml(acc.key)}" value="${Number(acc.amountDzd) || 0}" ${disabled} />
+            <button class="secondary" data-action="save-amount" data-key="${escapeHtml(acc.key)}" ${disabled}>حفظ العداد</button>
             <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تفعيل</button>
             <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف</button>
             <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>${isModal ? "حذف" : "حذف نهائي"}</button>
@@ -861,12 +855,9 @@
       const filtered = getFilteredAccounts(f);
       updateScopeCounts(f, filtered);
       els.listWrap.classList.add("visible");
-
-      if (!filtered.length) {
-        els.studentsList.innerHTML = `<div class="account-card"><div>لا توجد نتائج مطابقة.</div></div>`;
-        return;
-      }
-      els.studentsList.innerHTML = filtered.map((acc) => renderAccountCard(acc, false)).join("");
+      els.studentsList.innerHTML = filtered.length
+        ? filtered.map((acc) => renderAccountCard(acc, false)).join("")
+        : `<div class="account-card"><div>لا توجد نتائج مطابقة.</div></div>`;
     }
 
     function renderAllStudentsModal() {
@@ -876,11 +867,9 @@
         return [acc.name, acc.schoolNum, acc.pin ?? acc.teacherPin, acc.studentNum].some((v) => norm(v).includes(q));
       });
       els.modalAllCount.textContent = String(list.length);
-      if (!list.length) {
-        els.allStudentsModalList.innerHTML = `<div class="account-card"><div>لا يوجد تلاميذ مسجلون.</div></div>`;
-        return;
-      }
-      els.allStudentsModalList.innerHTML = list.map((acc) => renderAccountCard(acc, true)).join("");
+      els.allStudentsModalList.innerHTML = list.length
+        ? list.map((acc) => renderAccountCard(acc, true)).join("")
+        : `<div class="account-card"><div>لا يوجد تلاميذ مسجلون.</div></div>`;
     }
 
     function stopRealtimeListeners() {
@@ -913,15 +902,13 @@
           }
           els.globalCounterInput.placeholder = `الحالي: ${globalCounterValue} دج`;
         }
-        externalSuspensionTemplate = String(
-          sData.suspensionMessageTemplate || sData.wadiaaDataMessage || ""
-        ).trim();
+        externalSuspensionTemplate = String(sData.suspensionMessageTemplate || sData.wadiaaDataMessage || "").trim();
         counterRunning = sData.counterRunning !== false;
         updateCounterUi();
       }, () => {});
     }
 
-    async function runSingleAction(action, id) {
+    async function runSingleAction(action, id, containerEl) {
       if (!currentUser) return;
       if (action === "delete" && !confirm("هل أنت متأكد من الحذف النهائي لهذا الحساب من قاعدة البيانات و Authentication؟")) return;
       busyId = id;
@@ -930,7 +917,18 @@
       try {
         const ref = doc(db, "students", id);
         const target = allAccounts.find((a) => a.key === id);
-        if (action === "activate") {
+        if (action === "save-amount") {
+          const inp = containerEl?.querySelector(`input[data-amount-key="${CSS.escape(id)}"]`);
+          const nextAmount = Number(inp?.value);
+          if (Number.isNaN(nextAmount) || nextAmount < 0) return showToast("أدخل قيمة عداد صحيحة");
+          await updateDoc(ref, {
+            amountDzd: nextAmount,
+            lastCounterDzd: nextAmount,
+            counterSegmentStart: serverTimestamp(),
+            lastModified: serverTimestamp()
+          });
+          showToast("تم تحديث عداد الحساب");
+        } else if (action === "activate") {
           const rate = globalCounterValue > 0 ? globalCounterValue : (Number(target?.dailyRate) || DAILY_RATE_DZD);
           await updateDoc(ref, {
             enabled: true,
@@ -939,6 +937,7 @@
             suspensionMessage: "",
             dailyRate: rate,
             counterRunning: true,
+            counterSegmentStart: serverTimestamp(),
             activationDate: serverTimestamp()
           });
           showToast("تم تفعيل الحساب وتشغيل العداد");
@@ -956,10 +955,9 @@
           showToast("تم إيقاف الحساب وتجميد العداد");
         } else if (action === "delete") {
           const res = await deleteStudentAccountFn({ studentDocId: id });
-          const authMsg = res.data?.authDeleted
+          showToast(res.data?.authDeleted
             ? "تم حذف الحساب من Firestore ومن Authentication بنجاح"
-            : "تم حذف الحساب من Firestore (لم يُعثر على حساب مطابق في Authentication)";
-          showToast(authMsg);
+            : "تم حذف الحساب من Firestore");
         }
       } catch (err) {
         showToast("خطأ: " + (err.message || err.code || err));
@@ -986,11 +984,7 @@
         if (mode === "all") {
           batch.set(
             doc(db, "settings", "global"),
-            {
-              dailyRate: rate,
-              counterRunning: enabled,
-              updatedAt: serverTimestamp()
-            },
+            { dailyRate: rate, counterRunning: enabled, updatedAt: serverTimestamp() },
             { merge: true }
           );
         }
@@ -1004,6 +998,7 @@
               subscriptionSuspended: false,
               suspensionMessage: "",
               counterRunning: true,
+              counterSegmentStart: serverTimestamp(),
               dailyRate: mode === "all" ? rate : (Number(acc.dailyRate) || rate),
               activationDate: serverTimestamp()
             });
@@ -1034,24 +1029,29 @@
       if (!currentUser) return;
       const dailyRate = Number(els.globalCounterInput.value);
       if (Number.isNaN(dailyRate) || dailyRate < 0) return showToast("أدخل قيمة صحيحة للعداد");
-      if (!confirm(`تغيير معدل العداد لجميع الحسابات إلى ${formatMoney(dailyRate)} مع الإبقاء على الأرصدة السابقة؟`)) return;
+      if (!confirm(`تطبيق قيمة العداد ${formatMoney(dailyRate)} وتشغيله على جميع الحسابات؟`)) return;
       isBulkBusy = true;
       try {
         const batch = writeBatch(db);
         batch.set(
           doc(db, "settings", "global"),
-          { dailyRate, updatedAt: serverTimestamp() },
+          { dailyRate, counterRunning: true, updatedAt: serverTimestamp() },
           { merge: true }
         );
         allAccounts.forEach((acc) => {
-          batch.update(doc(db, "students", acc.key), { dailyRate });
+          batch.update(doc(db, "students", acc.key), {
+            dailyRate,
+            amountDzd: dailyRate,
+            lastCounterDzd: dailyRate,
+            counterRunning: true,
+            counterSegmentStart: serverTimestamp()
+          });
         });
         await batch.commit();
         globalCounterValue = dailyRate;
         localStorage.setItem(COUNTER_STORAGE_KEY, String(dailyRate));
-        els.globalCounterInput.value = String(dailyRate);
         els.gearMenu.classList.remove("open");
-        showToast(`تم تحديث معدل العداد لجميع الحسابات (${allAccounts.length})`);
+        showToast(`تم تطبيق العداد على جميع الحسابات (${allAccounts.length})`);
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
@@ -1072,18 +1072,13 @@
         const batch = writeBatch(db);
         batch.set(
           doc(db, "settings", "global"),
-          {
-            dailyRate: targetRate,
-            counterRunning: nextRunning,
-            updatedAt: serverTimestamp()
-          },
+          { dailyRate: targetRate, counterRunning: nextRunning, updatedAt: serverTimestamp() },
           { merge: true }
         );
         allAccounts.forEach((acc) => {
           const payload = { counterRunning: nextRunning, dailyRate: targetRate };
-          if (!nextRunning) {
-            payload.lastCounterDzd = Number(acc.amountDzd) || 0;
-          }
+          if (nextRunning) payload.counterSegmentStart = serverTimestamp();
+          else payload.lastCounterDzd = Number(acc.amountDzd) || 0;
           batch.update(doc(db, "students", acc.key), payload);
         });
         await batch.commit();
@@ -1104,7 +1099,11 @@
       const btn = e.target.closest("button[data-action]");
       if (btn) {
         e.stopPropagation();
-        runSingleAction(btn.dataset.action, btn.dataset.key);
+        runSingleAction(btn.dataset.action, btn.dataset.key, btn.closest(".account-card"));
+        return;
+      }
+      if (e.target.closest("input[data-amount-key]")) {
+        e.stopPropagation();
         return;
       }
       const card = e.target.closest("[data-details-key]");
@@ -1198,6 +1197,7 @@
       await auth.currentUser.reload();
       if (auth.currentUser.emailVerified) {
         currentUser = auth.currentUser;
+        await ensureAdminRecord(currentUser);
         els.currentUserEmail.textContent = currentUser.displayName
           ? `${currentUser.displayName} (${currentUser.email})`
           : (currentUser.email || "");
@@ -1221,15 +1221,8 @@
       }
     });
 
-    els.verifyLogoutBtn.addEventListener("click", () => {
-      stopRealtimeListeners();
-      signOut(auth);
-    });
-
-    els.logoutBtn.addEventListener("click", () => {
-      stopRealtimeListeners();
-      signOut(auth);
-    });
+    els.verifyLogoutBtn.addEventListener("click", () => { stopRealtimeListeners(); signOut(auth); });
+    els.logoutBtn.addEventListener("click", () => { stopRealtimeListeners(); signOut(auth); });
 
     els.refreshBtn.addEventListener("click", () => {
       els.gearMenu.classList.remove("open");
@@ -1259,6 +1252,7 @@
       }
 
       currentUser = user;
+      try { await ensureAdminRecord(currentUser); } catch (_) {}
       els.currentUserEmail.textContent = user.displayName
         ? `${user.displayName} (${user.email})`
         : (user.email || "");
