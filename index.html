@@ -293,7 +293,6 @@
     </div>
   </div>
 
-  <!-- نافذة جميع التلاميذ -->
   <div class="modal-backdrop" id="allStudentsModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
@@ -305,7 +304,6 @@
     </div>
   </div>
 
-  <!-- نافذة تفاصيل التلميذ والتحكم بالعداد -->
   <div class="modal-backdrop" id="studentDetailsModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
@@ -331,16 +329,13 @@
   <div class="toast" id="toast"></div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import {
-      getAuth,
       onAuthStateChanged,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import {
-      getFirestore,
       collection,
       onSnapshot,
       doc,
@@ -351,28 +346,8 @@
       serverTimestamp,
       arrayUnion
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-
-    // 1) Wadiaa Connect: المصادقة وتسجيل الحسابات المنشأة في وديعة للحسابات
-    const connectConfig = {
-      apiKey: "AIzaSyB9x_nADSCbk3DUkuPL5uVjukPvqTq4axw",
-      authDomain: "wadiaa-connect.firebaseapp.com",
-      projectId: "wadiaa-connect",
-      storageBucket: "wadiaa-connect.firebasestorage.app",
-      messagingSenderId: "611529304335",
-      appId: "1:611529304335:web:f1d3ed9aa0c53f9575f67a",
-      measurementId: "G-7XN2537SPQ"
-    };
-
-    // 2) Wadiaa Data: حفظ وإدارة كل الحسابات، معلومات الأهالي، التلاميذ، والعدادات
-    const dataConfig = {
-      apiKey: "AIzaSyC7no9G8E9uhrmeRTc7_iI5MlV6dq16gBI",
-      authDomain: "wadiaa-e1cfb.firebaseapp.com",
-      projectId: "wadiaa-e1cfb",
-      storageBucket: "wadiaa-e1cfb.firebasestorage.app",
-      messagingSenderId: "720622985678",
-      appId: "1:720622985678:web:d0e43c77a951068d9a4b9f",
-      measurementId: "G-8KH30YTMGS"
-    };
+    import { auth, connectDb } from "./wadiaa-connect.js";
+    import { dataDb } from "./wadiaa-data.js";
 
     const ACCOUNTS_COLLECTION = "accounts";
     const CONNECT_USERS_COLLECTION = "users";
@@ -438,12 +413,6 @@
     let busyId = null;
     let isBulkBusy = false;
     let unsubscribeAccounts = null;
-
-    const connectApp = initializeApp(connectConfig, "wadiaaConnect");
-    const dataApp = initializeApp(dataConfig, "wadiaaData");
-    const auth = getAuth(connectApp);
-    const connectDb = getFirestore(connectApp);
-    const dataDb = getFirestore(dataApp);
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
     const formatMoney = (val) => `${(Number(val) || 0).toLocaleString("en-US")} دج`;
