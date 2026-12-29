@@ -118,8 +118,15 @@
     .gear-countdown {
       font-size: 12px; color: #93c5fd; background: rgba(37, 99, 235, 0.14);
       border: 1px solid rgba(96, 165, 250, 0.3); border-radius: 8px; padding: 6px 10px;
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
+    .gear-stop-timer {
+      font-size: 12px; color: #fde68a; background: rgba(217, 119, 6, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 8px; padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .gear-stop-timer .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .gear-stop-timer .muted-time { font-size: 11px; color: #cbd5e1; }
     .gear-divider { height: 1px; background: var(--line); margin: 2px 0; }
     .user-email { font-size: 12px; color: var(--muted); word-break: break-all; }
     input, button { border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px; }
@@ -345,6 +352,13 @@
                   <span>متبقي لليوم التالي</span>
                   <strong id="nextDayCountdown">--:--:--</strong>
                 </div>
+                <div class="gear-stop-timer" id="stopTimerBox">
+                  <div class="line">
+                    <span>مدة توقف العداد</span>
+                    <strong id="stopElapsedTimer">غير متوقف</strong>
+                  </div>
+                  <div class="muted-time" id="stopTimestampLabel">وقت الإيقاف: —</div>
+                </div>
                 <button id="toggleCounterBtn" class="warn" type="button">إيقاف العداد</button>
               </div>
 
@@ -512,7 +526,9 @@
 
     const APP_ADMINS_COLLECTION = "wadiaa_connect_admins";
     const COUNTER_STORAGE_KEY = "wadiaa_frozen_counter_dzd";
+    const COUNTER_STOPPED_AT_KEY = "wadiaa_counter_stopped_at_ms";
     const DAILY_RATE_DZD = 6;
+    const BATCH_LIMIT = 450;
 
     const els = {
       authScreen: document.getElementById("authScreen"),
@@ -540,6 +556,8 @@
       currentUserEmail: document.getElementById("currentUserEmail"),
       counterStateBadge: document.getElementById("counterStateBadge"),
       nextDayCountdown: document.getElementById("nextDayCountdown"),
+      stopElapsedTimer: document.getElementById("stopElapsedTimer"),
+      stopTimestampLabel: document.getElementById("stopTimestampLabel"),
       toggleCounterBtn: document.getElementById("toggleCounterBtn"),
       gearActivateAllBtn: document.getElementById("gearActivateAllBtn"),
       gearSuspendAllBtn: document.getElementById("gearSuspendAllBtn"),
@@ -582,6 +600,7 @@
     let currentUser = null;
     let allAccounts = [];
     let globalCounterValue = Number(localStorage.getItem(COUNTER_STORAGE_KEY)) || 0;
+    let counterStoppedAtMs = Number(localStorage.getItem(COUNTER_STOPPED_AT_KEY)) || null;
     let externalSuspensionTemplate = "";
     let counterRunning = true;
     let busyId = null;
@@ -595,6 +614,18 @@
     }
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
+
+    async function commitBatches(operations) {
+      for (let i = 0; i < operations.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        const slice = operations.slice(i, i + BATCH_LIMIT);
+        slice.forEach((op) => {
+          if (op.type === "set") batch.set(op.ref, op.data, op.options || {});
+          else batch.update(op.ref, op.data);
+        });
+        await batch.commit();
+      }
+    }
 
     function formatMoney(val) {
       const n = Number(val) || 0;
@@ -666,13 +697,27 @@
       if (!d) return "—";
       return d.toLocaleString("ar-DZ", {
         year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit"
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
       });
     }
     function formatDateOnly(val) {
       const d = toDateSafe(val);
       if (!d) return "غير محدد";
       return d.toLocaleDateString("ar-DZ", { year: "numeric", month: "2-digit", day: "2-digit" });
+    }
+    function formatStopDuration(fromMs) {
+      if (!fromMs) return "غير محدد";
+      const diffSec = Math.max(0, Math.floor((Date.now() - fromMs) / 1000));
+      const days = Math.floor(diffSec / 86400);
+      const hours = Math.floor((diffSec % 86400) / 3600);
+      const mins = Math.floor((diffSec % 3600) / 60);
+      const secs = diffSec % 60;
+      const parts = [];
+      if (days > 0) parts.push(`${days} يوم`);
+      parts.push(`${String(hours).padStart(2, "0")} ساعة`);
+      parts.push(`${String(mins).padStart(2, "0")} د`);
+      parts.push(`${String(secs).padStart(2, "0")} ث`);
+      return parts.join(" • ");
     }
     function computeDaysBetween(startDate, endDate) {
       const s = toDateSafe(startDate);
@@ -683,7 +728,7 @@
       const diff = Math.floor((endDay - startDay) / (1000 * 60 * 60 * 24));
       return Math.max(1, diff + 1);
     }
-    function updateNextDayCountdown() {
+    function updateTimersUi() {
       const now = new Date();
       const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
       const diffMs = Math.max(0, nextMidnight - now);
@@ -692,11 +737,24 @@
       const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
       const s = String(totalSec % 60).padStart(2, "0");
       els.nextDayCountdown.textContent = counterRunning ? `${h}:${m}:${s}` : "متوقف";
+
+      if (!counterRunning && counterStoppedAtMs) {
+        els.stopElapsedTimer.textContent = formatStopDuration(counterStoppedAtMs);
+        els.stopTimestampLabel.textContent = `وقت الإيقاف: ${formatDateTime(new Date(counterStoppedAtMs))}`;
+      } else if (!counterRunning) {
+        els.stopElapsedTimer.textContent = "متوقف (بانتظار المزامنة)";
+        els.stopTimestampLabel.textContent = "وقت الإيقاف: غير مسجّل";
+      } else {
+        els.stopElapsedTimer.textContent = "يعمل الآن";
+        els.stopTimestampLabel.textContent = counterStoppedAtMs
+          ? `آخر توقف كان: ${formatDateTime(new Date(counterStoppedAtMs))}`
+          : "وقت الإيقاف: —";
+      }
     }
     function startCountdownLoop() {
       if (countdownTimer) clearInterval(countdownTimer);
-      updateNextDayCountdown();
-      countdownTimer = setInterval(updateNextDayCountdown, 1000);
+      updateTimersUi();
+      countdownTimer = setInterval(updateTimersUi, 1000);
     }
     function showToast(msg) {
       els.toast.textContent = msg;
@@ -759,7 +817,7 @@
         els.toggleCounterBtn.textContent = "تشغيل العداد";
         els.toggleCounterBtn.className = "ok";
       }
-      updateNextDayCountdown();
+      updateTimersUi();
     }
 
     function updateGlobalBadge() {
@@ -949,6 +1007,15 @@
         }
         externalSuspensionTemplate = String(sData.suspensionMessageTemplate || sData.wadiaaDataMessage || "").trim();
         counterRunning = sData.counterRunning !== false;
+
+        const stoppedDate = toDateSafe(sData.counterStoppedAt);
+        if (stoppedDate) {
+          counterStoppedAtMs = stoppedDate.getTime();
+          localStorage.setItem(COUNTER_STOPPED_AT_KEY, String(counterStoppedAtMs));
+        } else if (counterRunning) {
+          counterStoppedAtMs = null;
+          localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
+        }
         updateCounterUi();
       }, () => {});
     }
@@ -969,6 +1036,7 @@
           await updateDoc(ref, {
             amountDzd: nextAmount,
             lastCounterDzd: nextAmount,
+            counterBaseDzd: nextAmount,
             counterSegmentStart: serverTimestamp(),
             lastModified: serverTimestamp()
           });
@@ -1033,45 +1101,54 @@
 
       isBulkBusy = true;
       try {
-        const batch = writeBatch(db);
         const rate = globalCounterValue > 0 ? globalCounterValue : DAILY_RATE_DZD;
+        const ops = [];
 
         if (mode === "all") {
-          batch.set(
-            doc(db, "settings", "global"),
-            { dailyRate: rate, counterRunning: enabled, updatedAt: serverTimestamp() },
-            { merge: true }
-          );
+          ops.push({
+            type: "set",
+            ref: doc(db, "settings", "global"),
+            data: { dailyRate: rate, counterRunning: enabled, updatedAt: serverTimestamp() },
+            options: { merge: true }
+          });
         }
 
         targets.forEach((acc) => {
           const ref = doc(db, "students", acc.key);
           if (enabled) {
-            batch.update(ref, {
-              enabled: true,
-              accountStatus: "active",
-              subscriptionSuspended: false,
-              suspensionMessage: "",
-              counterRunning: true,
-              counterSegmentStart: serverTimestamp(),
-              dailyRate: mode === "all" ? rate : (Number(acc.dailyRate) || rate),
-              activationDate: serverTimestamp()
+            ops.push({
+              type: "update",
+              ref,
+              data: {
+                enabled: true,
+                accountStatus: "active",
+                subscriptionSuspended: false,
+                suspensionMessage: "",
+                counterRunning: true,
+                counterSegmentStart: serverTimestamp(),
+                dailyRate: mode === "all" ? rate : (Number(acc.dailyRate) || rate),
+                activationDate: serverTimestamp()
+              }
             });
           } else {
             const lastAmount = Number(acc.amountDzd) || 0;
-            batch.update(ref, {
-              enabled: false,
-              accountStatus: "suspended_annual_subscription",
-              subscriptionSuspended: true,
-              counterRunning: false,
-              lastCounterDzd: lastAmount,
-              suspensionMessage: buildExternalSuspensionMessage(lastAmount),
-              suspendedAt: serverTimestamp()
+            ops.push({
+              type: "update",
+              ref,
+              data: {
+                enabled: false,
+                accountStatus: "suspended_annual_subscription",
+                subscriptionSuspended: true,
+                counterRunning: false,
+                lastCounterDzd: lastAmount,
+                suspensionMessage: buildExternalSuspensionMessage(lastAmount),
+                suspendedAt: serverTimestamp()
+              }
             });
           }
         });
 
-        await batch.commit();
+        await commitBatches(ops);
         showToast(enabled ? "تم تفعيل الحسابات وتشغيل العداد" : "تم إيقاف الحسابات مع ذكر مبلغ كل حساب");
       } catch (err) {
         showToast("خطأ: " + err.message);
@@ -1084,28 +1161,45 @@
       if (!currentUser) return;
       const dailyRate = Number(els.globalCounterInput.value);
       if (Number.isNaN(dailyRate) || dailyRate < 0) return showToast("أدخل قيمة صحيحة للعداد");
-      if (!confirm(`تطبيق قيمة العداد ${formatMoney(dailyRate)} وتشغيله على جميع الحسابات؟`)) return;
+      if (!confirm(`إعادة ضبط العداد على ${formatMoney(dailyRate)} وتشغيله على جميع الحسابات القديمة والجديدة؟`)) return;
       isBulkBusy = true;
       try {
-        const batch = writeBatch(db);
-        batch.set(
-          doc(db, "settings", "global"),
-          { dailyRate, counterRunning: true, updatedAt: serverTimestamp() },
-          { merge: true }
-        );
+        const ops = [
+          {
+            type: "set",
+            ref: doc(db, "settings", "global"),
+            data: {
+              dailyRate,
+              counterRunning: true,
+              counterStoppedAt: null,
+              counterResetAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            },
+            options: { merge: true }
+          }
+        ];
         allAccounts.forEach((acc) => {
-          batch.update(doc(db, "students", acc.key), {
-            dailyRate,
-            amountDzd: dailyRate,
-            lastCounterDzd: dailyRate,
-            counterRunning: true,
-            counterSegmentStart: serverTimestamp()
+          ops.push({
+            type: "update",
+            ref: doc(db, "students", acc.key),
+            data: {
+              dailyRate,
+              amountDzd: dailyRate,
+              lastCounterDzd: dailyRate,
+              counterBaseDzd: dailyRate,
+              counterRunning: true,
+              counterSegmentStart: serverTimestamp(),
+              counterResetAt: serverTimestamp(),
+              lastModified: serverTimestamp()
+            }
           });
         });
-        await batch.commit();
+        await commitBatches(ops);
         globalCounterValue = dailyRate;
+        counterStoppedAtMs = null;
         localStorage.setItem(COUNTER_STORAGE_KEY, String(dailyRate));
-        showToast(`تم تطبيق العداد على جميع الحسابات (${allAccounts.length})`);
+        localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
+        showToast(`تمت إعادة ضبط العداد على جميع الحسابات (${allAccounts.length})`);
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
@@ -1120,27 +1214,47 @@
       const targetRate = typedVal !== "" && !Number.isNaN(Number(typedVal)) && Number(typedVal) >= 0
         ? Number(typedVal)
         : (globalCounterValue || DAILY_RATE_DZD);
+      const stopNowMs = Date.now();
 
       isBulkBusy = true;
       try {
-        const batch = writeBatch(db);
-        batch.set(
-          doc(db, "settings", "global"),
-          { dailyRate: targetRate, counterRunning: nextRunning, updatedAt: serverTimestamp() },
-          { merge: true }
-        );
+        const ops = [
+          {
+            type: "set",
+            ref: doc(db, "settings", "global"),
+            data: {
+              dailyRate: targetRate,
+              counterRunning: nextRunning,
+              counterStoppedAt: nextRunning ? null : serverTimestamp(),
+              updatedAt: serverTimestamp()
+            },
+            options: { merge: true }
+          }
+        ];
         allAccounts.forEach((acc) => {
           const payload = { counterRunning: nextRunning, dailyRate: targetRate };
-          if (nextRunning) payload.counterSegmentStart = serverTimestamp();
-          else payload.lastCounterDzd = Number(acc.amountDzd) || 0;
-          batch.update(doc(db, "students", acc.key), payload);
+          if (nextRunning) {
+            payload.counterSegmentStart = serverTimestamp();
+          } else {
+            payload.lastCounterDzd = Number(acc.amountDzd) || 0;
+            payload.counterStoppedAt = serverTimestamp();
+          }
+          ops.push({ type: "update", ref: doc(db, "students", acc.key), data: payload });
         });
-        await batch.commit();
+        await commitBatches(ops);
+
         globalCounterValue = targetRate;
         localStorage.setItem(COUNTER_STORAGE_KEY, String(targetRate));
         counterRunning = nextRunning;
+        if (!nextRunning) {
+          counterStoppedAtMs = stopNowMs;
+          localStorage.setItem(COUNTER_STOPPED_AT_KEY, String(stopNowMs));
+        } else {
+          counterStoppedAtMs = null;
+          localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
+        }
         updateCounterUi();
-        showToast(nextRunning ? "تم تشغيل العداد اليومي على كل الحسابات" : "تم إيقاف العداد اليومي وتجميد الأرصدة");
+        showToast(nextRunning ? "تم تشغيل العداد اليومي على كل الحسابات" : "تم إيقاف العداد وبدء مؤقت مدة التوقف");
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
@@ -1189,7 +1303,7 @@
     els.gearBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       els.gearMenu.classList.toggle("open");
-      updateNextDayCountdown();
+      updateTimersUi();
     });
     document.addEventListener("click", () => els.gearMenu.classList.remove("open"));
     els.gearMenu.addEventListener("click", (e) => e.stopPropagation());
