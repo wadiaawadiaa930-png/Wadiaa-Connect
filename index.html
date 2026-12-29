@@ -363,7 +363,7 @@
               </div>
 
               <div class="gear-section">
-                <span style="font-size:12px; color:var(--muted);">التحكم الجماعي بكل الحسابات</span>
+                <span style="font-size:12px; color:var(--muted);">التحكم الجماعي بكل الحسابات (مستقل عن العداد)</span>
                 <div class="gear-row-inline">
                   <button id="gearActivateAllBtn" class="ok" type="button">تفعيل كل الحسابات</button>
                   <button id="gearSuspendAllBtn" class="warn" type="button">إيقاف كل الحسابات</button>
@@ -644,7 +644,7 @@
       const numericAmount = Number(amountDzd) || 0;
       const formatted = formatMoney(numericAmount);
       if (!externalSuspensionTemplate) {
-        return `الحساب موقوف — المبلغ المسجّل والمطلوب: ${formatted}`;
+        return `الحساب موقوف — المبلغ المطلوب: ${formatted}`;
       }
       const rendered = externalSuspensionTemplate
         .replaceAll("{amount}", formatted)
@@ -836,7 +836,7 @@
       }
       const activeCount = allAccounts.filter(isAccountActive).length;
       if (activeCount === 0) {
-        els.globalStatusBadge.textContent = "متوقف";
+        els.globalStatusBadge.textContent = "موقوفة";
         els.globalStatusBadge.className = "status-badge suspended";
       } else {
         els.globalStatusBadge.textContent = "نشط";
@@ -1060,7 +1060,6 @@
             amountDzd: rate,
             lastCounterDzd: rate,
             counterBaseDzd: rate,
-            counterRunning: true,
             counterSegmentStart: serverTimestamp(),
             activationDate: serverTimestamp(),
             renewalDate: serverTimestamp()
@@ -1072,7 +1071,6 @@
             enabled: false,
             accountStatus: "suspended_annual_subscription",
             subscriptionSuspended: true,
-            counterRunning: false,
             lastCounterDzd: lastAmount,
             suspensionMessage: buildExternalSuspensionMessage(lastAmount),
             suspendedAt: serverTimestamp()
@@ -1116,20 +1114,6 @@
         const rate = getActiveCounterRate();
         const ops = [];
 
-        if (mode === "all") {
-          ops.push({
-            type: "set",
-            ref: doc(db, "settings", "global"),
-            data: {
-              dailyRate: rate,
-              counterRunning: enabled,
-              counterStoppedAt: enabled ? null : serverTimestamp(),
-              updatedAt: serverTimestamp()
-            },
-            options: { merge: true }
-          });
-        }
-
         targets.forEach((acc) => {
           const ref = doc(db, "students", acc.key);
           if (enabled) {
@@ -1141,7 +1125,6 @@
                 accountStatus: "active",
                 subscriptionSuspended: false,
                 suspensionMessage: "",
-                counterRunning: true,
                 dailyRate: rate,
                 amountDzd: rate,
                 lastCounterDzd: rate,
@@ -1160,7 +1143,6 @@
                 enabled: false,
                 accountStatus: "suspended_annual_subscription",
                 subscriptionSuspended: true,
-                counterRunning: false,
                 lastCounterDzd: lastAmount,
                 suspensionMessage: buildExternalSuspensionMessage(lastAmount),
                 suspendedAt: serverTimestamp()
@@ -1170,22 +1152,10 @@
         });
 
         await commitBatches(ops);
-        if (mode === "all") {
-          counterRunning = enabled;
-          if (!enabled) {
-            const stopNowMs = Date.now();
-            counterStoppedAtMs = stopNowMs;
-            localStorage.setItem(COUNTER_STOPPED_AT_KEY, String(stopNowMs));
-          } else {
-            counterStoppedAtMs = null;
-            localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
-          }
-          updateCounterUi();
-        }
         showToast(
           enabled
-            ? `تم تفعيل الحسابات وإرجاع عدادها إلى ${formatMoney(rate)}`
-            : "تم إيقاف الحسابات مع ذكر المبلغ المطلوب لكل حساب"
+            ? `تم تفعيل الحسابات وإرجاع عدادها إلى ${formatMoney(rate)} (دون تغيير حالة العداد)`
+            : "تم إيقاف الحسابات مع ذكر المبلغ المطلوب (دون إيقاف العداد)"
         );
       } catch (err) {
         showToast("خطأ: " + err.message);
@@ -1198,7 +1168,7 @@
       if (!currentUser) return;
       const dailyRate = Number(els.globalCounterInput.value);
       if (Number.isNaN(dailyRate) || dailyRate < 0) return showToast("أدخل قيمة صحيحة للعداد");
-      if (!confirm(`إعادة ضبط العداد على ${formatMoney(dailyRate)} وتشغيله على جميع الحسابات القديمة والجديدة؟`)) return;
+      if (!confirm(`تطبيق قيمة العداد ${formatMoney(dailyRate)} على جميع الحسابات الجديدة والقديمة؟`)) return;
       isBulkBusy = true;
       try {
         const ops = [
@@ -1207,8 +1177,6 @@
             ref: doc(db, "settings", "global"),
             data: {
               dailyRate,
-              counterRunning: true,
-              counterStoppedAt: null,
               counterResetAt: serverTimestamp(),
               updatedAt: serverTimestamp()
             },
@@ -1216,29 +1184,25 @@
           }
         ];
         allAccounts.forEach((acc) => {
-          ops.push({
-            type: "update",
-            ref: doc(db, "students", acc.key),
-            data: {
-              dailyRate,
-              amountDzd: dailyRate,
-              lastCounterDzd: dailyRate,
-              counterBaseDzd: dailyRate,
-              counterRunning: true,
-              counterSegmentStart: serverTimestamp(),
-              counterResetAt: serverTimestamp(),
-              lastModified: serverTimestamp()
-            }
-          });
+          const isActive = isAccountActive(acc);
+          const payload = {
+            dailyRate,
+            amountDzd: dailyRate,
+            lastCounterDzd: dailyRate,
+            counterBaseDzd: dailyRate,
+            counterSegmentStart: serverTimestamp(),
+            counterResetAt: serverTimestamp(),
+            lastModified: serverTimestamp()
+          };
+          if (!isActive) {
+            payload.suspensionMessage = buildExternalSuspensionMessage(dailyRate);
+          }
+          ops.push({ type: "update", ref: doc(db, "students", acc.key), data: payload });
         });
         await commitBatches(ops);
         globalCounterValue = dailyRate;
-        counterStoppedAtMs = null;
-        counterRunning = true;
         localStorage.setItem(COUNTER_STORAGE_KEY, String(dailyRate));
-        localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
-        updateCounterUi();
-        showToast(`تمت إعادة ضبط العداد على جميع الحسابات (${allAccounts.length})`);
+        showToast(`تم تطبيق العداد على جميع الحسابات (${allAccounts.length})`);
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
@@ -1290,7 +1254,7 @@
           localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
         }
         updateCounterUi();
-        showToast(nextRunning ? "تم تشغيل العداد اليومي على كل الحسابات" : "تم إيقاف العداد وبدء مؤقت مدة التوقف");
+        showToast(nextRunning ? "تم تشغيل العداد اليومي" : "تم إيقاف العداد وبدء مؤقت مدة التوقف");
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
