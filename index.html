@@ -454,10 +454,13 @@
       doc,
       setDoc,
       updateDoc,
-      deleteDoc,
       writeBatch,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import {
+      getFunctions,
+      httpsCallable
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyC7no9G8E9uhrmeRTc7_iI5MlV6dq16gBI",
@@ -473,6 +476,8 @@
     try { getAnalytics(app); } catch (_) {}
     const auth = getAuth(app);
     const db = getFirestore(app);
+    const functions = getFunctions(app, "europe-west1");
+    const deleteStudentAccountFn = httpsCallable(functions, "deleteStudentAccount");
 
     const APP_ADMINS_COLLECTION = "wadiaa_connect_admins";
     const DAILY_RATE_DZD = 6;
@@ -832,7 +837,7 @@
 
     async function runSingleAction(action, id) {
       if (!currentUser) return;
-      if (action === "delete" && !confirm("هل أنت متأكد من الحذف النهائي لهذا الحساب؟")) return;
+      if (action === "delete" && !confirm("هل أنت متأكد من الحذف النهائي لهذا الحساب من قاعدة البيانات و Authentication؟")) return;
       busyId = id;
       renderAll();
       renderAllStudentsModal();
@@ -847,6 +852,8 @@
             suspensionMessage: "",
             activationDate: serverTimestamp()
           });
+          await loadStudents();
+          showToast("تم تنفيذ العملية بنجاح");
         } else if (action === "suspend") {
           const lastAmount = Number(target?.amountDzd) || 0;
           await updateDoc(ref, {
@@ -857,13 +864,18 @@
             suspensionMessage: buildSuspensionMessage(lastAmount),
             suspendedAt: serverTimestamp()
           });
+          await loadStudents();
+          showToast("تم تنفيذ العملية بنجاح");
         } else if (action === "delete") {
-          await deleteDoc(ref);
+          const res = await deleteStudentAccountFn({ studentDocId: id });
+          const authMsg = res.data?.authDeleted
+            ? "تم حذف الحساب من Firestore ومن Authentication بنجاح"
+            : "تم حذف الحساب من Firestore (لم يُعثر على حساب مطابق في Authentication)";
+          await loadStudents();
+          showToast(authMsg);
         }
-        await loadStudents();
-        showToast("تم تنفيذ العملية بنجاح");
       } catch (err) {
-        showToast("خطأ: " + err.message);
+        showToast("خطأ: " + (err.message || err.code || err));
       } finally {
         busyId = null;
         renderAll();
