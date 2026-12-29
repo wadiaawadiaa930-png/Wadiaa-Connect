@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>وديعة للحسابات</title>
+  <title>وديعة للحسابات — إدارة التلاميذ</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -19,23 +19,20 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
-    .container { max-width: 980px; margin: 0 auto; padding: 20px; }
+    .container { max-width: 1020px; margin: 0 auto; padding: 20px; }
     .header {
       display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
       background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px;
     }
     .header h1 { margin: 0; font-size: 20px; }
-    .stats { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .stats, .auth-row, .actions, .student-info { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .pill {
       background: var(--card); border: 1px solid var(--line); border-radius: 10px;
       padding: 7px 12px; font-size: 13px; display: flex; gap: 6px; align-items: center;
     }
     .pill b { color: #60a5fa; font-size: 16px; }
     .pill.money b { color: #4ade80; }
-    .auth-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    input, button {
-      border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px;
-    }
+    input, button { border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px; }
     input { background: var(--card); color: var(--text); outline: none; }
     input:focus { border-color: var(--primary); }
     button { cursor: pointer; font-weight: 600; color: #fff; background: var(--primary); border: none; }
@@ -44,27 +41,18 @@
     button.warn { background: var(--warn); }
     button.danger { background: var(--danger); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-
     .search-panel {
       margin: 14px 0; padding: 14px 16px; border-radius: 14px;
       background: var(--panel); border: 1px solid var(--line);
       display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end;
     }
     .search-panel label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
-
-    .list-panel {
-      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
-    }
-    .list-head {
-      padding: 12px 16px; border-bottom: 1px solid var(--line);
-      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; font-size: 14px;
-    }
-    .student-row {
+    .list-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    .list-head, .student-row {
       padding: 14px 16px; border-bottom: 1px solid var(--line);
       display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
     }
     .student-row:last-child { border-bottom: none; }
-    .student-info { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .tag {
       background: var(--card); border: 1px solid var(--line); color: #cbd5e1;
       padding: 3px 9px; border-radius: 8px; font-size: 12px; font-weight: 700;
@@ -73,14 +61,12 @@
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .badge.active { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
     .badge.suspended { background: rgba(220, 38, 38, 0.2); color: #f87171; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-
     .toast {
       position: fixed; bottom: 18px; left: 18px; background: #020617; color: #fff;
       border: 1px solid var(--line); padding: 12px 16px; border-radius: 10px; font-size: 13px;
       display: none; z-index: 200; max-width: 90vw;
     }
-    @media (max-width: 680px) {
+    @media (max-width: 640px) {
       .search-panel { grid-template-columns: 1fr; }
     }
   </style>
@@ -89,21 +75,16 @@
   <div class="container">
     <div class="header">
       <h1>وديعة للحسابات</h1>
+
       <div class="stats">
-        <div class="pill">
-          <span>عدد التلاميذ</span>
-          <b id="totalStudentsCount">0</b>
-        </div>
-        <div class="pill money">
-          <span>مجموع العداد</span>
-          <b id="totalMoneyCount">0 دج</b>
-        </div>
+        <div class="pill"><span>عدد student</span><b id="totalStudentsCount">0</b></div>
+        <div class="pill money"><span>مجموع العداد</span><b id="totalMoneyCount">0 دج</b></div>
       </div>
 
       <form class="auth-row" id="authForm">
-        <input id="emailInput" type="email" placeholder="البريد الإلكتروني (Connect)" autocomplete="username" />
-        <input id="passInput" type="password" placeholder="كلمة المرور" autocomplete="current-password" />
-        <button id="loginBtn" type="submit">تسجيل دخول</button>
+        <input id="emailInput" type="email" placeholder="البريد الإلكتروني (Connect)" autocomplete="username" required />
+        <input id="passInput" type="password" placeholder="كلمة المرور" autocomplete="current-password" required />
+        <button type="submit">تسجيل دخول</button>
         <button id="signupBtn" class="secondary" type="button">إنشاء حساب</button>
       </form>
 
@@ -117,18 +98,18 @@
     <div class="search-panel">
       <label>
         بحث بالاسم واللقب أو رقم الـ PIN
-        <input id="searchInput" type="text" placeholder="اكتب اسم التلميذ ولقبه أو رقم الـ PIN..." autocomplete="off" />
+        <input id="searchInput" type="text" placeholder="اكتب اسم student ولقبه أو رقم الـ PIN..." autocomplete="off" />
       </label>
       <button id="clearBtn" class="secondary" type="button">مسح البحث</button>
     </div>
 
     <div class="list-panel">
       <div class="list-head">
-        <span>لائحة التلاميذ المسجلين (Wadiaa Data / accounts)</span>
+        <span>لائحة student المسجلين</span>
         <span id="shownCount">0</span>
       </div>
       <div id="studentsList">
-        <div class="student-row"><span>سجّل الدخول لعرض التلاميذ.</span></div>
+        <div class="student-row"><span>سجّل الدخول لعرض قائمة student.</span></div>
       </div>
     </div>
   </div>
@@ -142,21 +123,10 @@
       createUserWithEmailAndPassword,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import {
-      collection,
-      getDocs,
-      onSnapshot,
-      doc,
-      setDoc,
-      updateDoc,
-      deleteDoc,
-      serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
     import { auth, connectDb } from "./wadiaa-connect.js";
-    import { dataDb } from "./wadiaa-data.js";
 
-    const ACCOUNTS_COLLECTION = "accounts";
-    const CONNECT_USERS_COLLECTION = "users";
+    const API_URL = "https://us-central1-wadiaa-e1cfb.cloudfunctions.net/wadiaaAdminApi";
 
     const els = {
       totalStudentsCount: document.getElementById("totalStudentsCount"),
@@ -177,12 +147,14 @@
     };
 
     let currentUser = null;
-    let accounts = [];
+    let students = [];
     let busyId = null;
-    let unsubscribeAccounts = null;
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
     const formatMoney = (v) => `${(Number(v) || 0).toLocaleString("en-US")} دج`;
+    const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
 
     function showToast(msg) {
       els.toast.textContent = msg;
@@ -191,49 +163,32 @@
       showToast._t = setTimeout(() => { els.toast.style.display = "none"; }, 4500);
     }
 
-    function escapeHtml(str) {
-      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[m]));
-    }
-
-    function isActive(acc) {
-      if (acc.subscriptionSuspended === true || acc.emailActivationLocked === true) return false;
-      if (acc.enabled === false || acc.isActive === false) return false;
-      const st = norm(acc.accountStatus || acc.status);
-      return !["suspended", "disabled", "inactive", "blocked", "stopped"].includes(st);
-    }
-
-    function getFullName(acc) {
-      const combined = [acc.firstName, acc.lastName].filter(Boolean).join(" ").trim();
-      return acc.name || acc.studentName || combined || acc.parentName || acc.email || acc.id;
-    }
-
-    function getPin(acc) {
-      return acc.teacherPin || acc.pin || acc.pinCode || "—";
-    }
-
-    function getCounterMoney(acc) {
-      return Number(acc.amountDzd ?? acc.balanceDzd ?? acc.counterStartDzd ?? 0) || 0;
+    async function authHeaders(includeJson = false) {
+      const headers = {};
+      if (includeJson) headers["Content-Type"] = "application/json";
+      if (currentUser?.email) headers["x-caller-email"] = currentUser.email;
+      if (currentUser) {
+        const token = await currentUser.getIdToken();
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+      return headers;
     }
 
     function render() {
-      const totalMoney = accounts.reduce((sum, a) => sum + getCounterMoney(a), 0);
-      els.totalStudentsCount.textContent = String(accounts.length);
+      const totalMoney = students.reduce((sum, item) => sum + (Number(item.amountDzd) || 0), 0);
+      els.totalStudentsCount.textContent = String(students.length);
       els.totalMoneyCount.textContent = formatMoney(totalMoney);
 
       if (!currentUser) {
         els.shownCount.textContent = "0";
-        els.studentsList.innerHTML = `<div class="student-row"><span>سجّل الدخول لعرض التلاميذ.</span></div>`;
+        els.studentsList.innerHTML = `<div class="student-row"><span>سجّل الدخول لعرض قائمة student.</span></div>`;
         return;
       }
 
       const q = norm(els.searchInput.value);
-      const filtered = accounts.filter((acc) => {
-        if (!q) return true;
-        return norm(getFullName(acc)).includes(q) || norm(getPin(acc)).includes(q);
-      });
-
+      const filtered = students.filter((s) =>
+        !q || norm(s.name).includes(q) || norm(s.pin).includes(q)
+      );
       els.shownCount.textContent = String(filtered.length);
 
       if (!filtered.length) {
@@ -241,99 +196,73 @@
         return;
       }
 
-      els.studentsList.innerHTML = filtered.map((acc) => {
-        const active = isActive(acc);
-        const disabled = busyId === acc.id ? "disabled" : "";
+      els.studentsList.innerHTML = filtered.map((s) => {
+        const disabled = busyId === s.id ? "disabled" : "";
         return `
           <div class="student-row">
             <div class="student-info">
-              <strong>${escapeHtml(getFullName(acc))}</strong>
-              <span class="tag">PIN: ${escapeHtml(getPin(acc))}</span>
-              <span class="tag money">العداد: ${escapeHtml(formatMoney(getCounterMoney(acc)))}</span>
-              <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : "موقوف"}</span>
+              <span class="tag">student</span>
+              <strong>${escapeHtml(s.name)}</strong>
+              <span class="tag">PIN: ${escapeHtml(s.pin)}</span>
+              <span class="tag money">العداد: ${escapeHtml(formatMoney(s.amountDzd))}</span>
+              <span class="badge ${s.enabled ? "active" : "suspended"}">${s.enabled ? "مفعّل" : "موقوف"}</span>
             </div>
             <div class="actions">
-              <button class="ok" data-action="activate" data-id="${escapeHtml(acc.id)}" ${disabled}>تفعيل الحساب</button>
-              <button class="warn" data-action="suspend" data-id="${escapeHtml(acc.id)}" ${disabled}>إيقاف الحساب</button>
-              <button class="danger" data-action="delete" data-id="${escapeHtml(acc.id)}" ${disabled}>حذف نهائي</button>
+              <button class="ok" data-action="activate" data-id="${escapeHtml(s.id)}" ${disabled}>تفعيل الحساب</button>
+              <button class="warn" data-action="suspend" data-id="${escapeHtml(s.id)}" ${disabled}>إيقاف الحساب</button>
+              <button class="danger" data-action="delete" data-id="${escapeHtml(s.id)}" ${disabled}>حذف نهائي</button>
             </div>
           </div>
         `;
       }).join("");
     }
 
-    function startListener() {
-      if (unsubscribeAccounts) unsubscribeAccounts();
-      unsubscribeAccounts = onSnapshot(
-        collection(dataDb, ACCOUNTS_COLLECTION),
-        (snap) => {
-          accounts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          render();
-        },
-        (err) => {
-          showToast(`تعذر قراءة accounts: ${err?.message || err?.code || ""}`);
-        }
-      );
+    async function loadStudents() {
+      if (!currentUser) return;
+      const res = await fetch(API_URL, { headers: await authHeaders(false) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر جلب قائمة student");
+      students = Array.isArray(data.students) ? data.students : [];
+      render();
     }
 
     els.studentsList.addEventListener("click", async (e) => {
       const btn = e.target.closest("button[data-action]");
       if (!btn || !currentUser) return;
       const { action, id } = btn.dataset;
+
+      if (action === "delete" && !confirm("هل أنت متأكد من الحذف النهائي لهذا الحساب؟")) {
+        return;
+      }
+
       busyId = id;
       render();
       try {
-        const ref = doc(dataDb, ACCOUNTS_COLLECTION, id);
-        if (action === "activate") {
-          await updateDoc(ref, {
-            enabled: true,
-            isActive: true,
-            subscriptionSuspended: false,
-            accountStatus: "active",
-            counterRunning: true,
-            updatedAt: serverTimestamp()
-          });
-          showToast("تم تفعيل الحساب");
-        } else if (action === "suspend") {
-          await updateDoc(ref, {
-            enabled: false,
-            isActive: false,
-            subscriptionSuspended: true,
-            accountStatus: "suspended",
-            counterRunning: false,
-            updatedAt: serverTimestamp()
-          });
-          showToast("تم إيقاف الحساب");
-        } else if (action === "delete") {
-          await deleteDoc(ref);
-          showToast("تم حذف الحساب نهائياً");
-        }
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: await authHeaders(true),
+          body: JSON.stringify({ action, id })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "تعذر تنفيذ العملية");
+        await loadStudents();
+        showToast("تم تنفيذ العملية بنجاح");
       } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر تنفيذ العملية"}`);
+        showToast(err.message);
       } finally {
         busyId = null;
         render();
       }
     });
 
-    els.refreshBtn.addEventListener("click", async () => {
-      if (!currentUser) return;
-      try {
-        const snap = await getDocs(collection(dataDb, ACCOUNTS_COLLECTION));
-        accounts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        render();
-        showToast("تم تحديث اللائحة");
-      } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر التحديث"}`);
-      }
-    });
+    els.refreshBtn.addEventListener("click", () => loadStudents().catch((e) => showToast(e.message)));
 
     els.authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
         await signInWithEmailAndPassword(auth, els.emailInput.value.trim(), els.passInput.value);
       } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "فشل تسجيل الدخول"}`);
+        showToast(err.message);
       }
     });
 
@@ -343,38 +272,34 @@
       if (!email || !pass) return showToast("أدخل البريد الإلكتروني وكلمة المرور");
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, pass);
-        await setDoc(doc(connectDb, CONNECT_USERS_COLLECTION, cred.user.uid), {
-          uid: cred.user.uid,
-          email,
-          source: "wadiaa_accounts",
-          createdAt: serverTimestamp()
-        }, { merge: true });
+        await setDoc(
+          doc(connectDb, "users", cred.user.uid),
+          { uid: cred.user.uid, email, createdAt: serverTimestamp() },
+          { merge: true }
+        );
         showToast("تم إنشاء الحساب في Wadiaa Connect");
       } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر إنشاء الحساب"}`);
+        showToast(err.message);
       }
     });
 
     els.logoutBtn.addEventListener("click", () => signOut(auth));
     els.searchInput.addEventListener("input", render);
-    els.clearBtn.addEventListener("click", () => {
-      els.searchInput.value = "";
-      render();
-    });
+    els.clearBtn.addEventListener("click", () => { els.searchInput.value = ""; render(); });
 
-    onAuthStateChanged(auth, (user) => {
+    onAuthStateChanged(auth, async (user) => {
       currentUser = user;
-      if (unsubscribeAccounts) {
-        unsubscribeAccounts();
-        unsubscribeAccounts = null;
-      }
       if (user) {
         els.authForm.style.display = "none";
         els.userBar.style.display = "flex";
         els.userEmailLabel.textContent = user.email || "";
-        startListener();
+        try {
+          await loadStudents();
+        } catch (err) {
+          showToast(err.message);
+        }
       } else {
-        accounts = [];
+        students = [];
         els.userBar.style.display = "none";
         els.authForm.style.display = "flex";
         render();
