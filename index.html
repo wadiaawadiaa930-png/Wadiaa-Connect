@@ -350,7 +350,7 @@
     import { auth, connectDb } from "./wadiaa-connect.js";
     import { dataDb } from "./wadiaa-data.js";
 
-    const ACCOUNTS_COLLECTION = "accounts";
+    const DATA_COLLECTIONS = ["accounts", "students"];
     const CONNECT_USERS_COLLECTION = "users";
     const DAILY_RATE_DZD = 6;
 
@@ -411,12 +411,15 @@
     let currentUser = null;
     let selectedAccountKey = null;
     let allAccounts = [];
+    let docsByCollection = { accounts: [], students: [] };
     let busyId = null;
     let isBulkBusy = false;
-    let unsubscribeAccounts = null;
+    let unsubscribers = [];
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
     const formatMoney = (val) => `${(Number(val) || 0).toLocaleString("en-US")} دج`;
+    const makeKey = (col, id) => `${col}::${id}`;
+    const findAccount = (key) => allAccounts.find((x) => x.key === key);
 
     function showToast(msg) {
       els.toast.textContent = msg;
@@ -463,7 +466,7 @@
       const parts = [
         acc.schoolNum && `مدرسة ${acc.schoolNum}`,
         acc.teacherPin && `PIN ${acc.teacherPin}`,
-        acc.studentNum && `رقم ${acc.studentNum}`
+        (acc.studentNum || acc.classNum) && `رقم ${acc.studentNum || acc.classNum}`
       ].filter(Boolean);
       return parts.length ? parts.join(" • ") : "—";
     }
@@ -520,13 +523,14 @@
       const active = isAccountActive(acc);
       const running = isCounterRunning(acc);
       const disabled = busyId === acc.key || isBulkBusy ? "disabled" : "";
-      const displayName = acc.name || acc.studentName || acc.parentName || acc.email || acc.key;
+      const displayName = acc.name || acc.studentName || acc.parentName || acc.email || acc.id;
       const amount = Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0;
       return `
         <div class="account-card" data-details-key="${escapeHtml(acc.key)}">
           <div class="account-top">
             <strong>${escapeHtml(displayName)}</strong>
             <span class="code-tag">${escapeHtml(getSchoolPinLabel(acc))}</span>
+            <span class="date-chip">${escapeHtml(acc.collection)}</span>
             <span class="money-tag">${escapeHtml(formatMoney(amount))}</span>
             <span class="date-chip">${running ? "العداد يعمل" : "العداد متوقف"}</span>
             <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : "موقوف"}</span>
@@ -558,7 +562,7 @@
 
     function renderAllStudentsModal() {
       const q = norm(els.modalFilterInput.value);
-      const list = allAccounts.filter((acc) => !q || [acc.name, acc.parentName, acc.studentName, acc.email, acc.schoolNum, acc.teacherPin, acc.studentNum].some((v) => norm(v).includes(q)));
+      const list = allAccounts.filter((acc) => !q || [acc.name, acc.parentName, acc.studentName, acc.email, acc.schoolNum, acc.teacherPin, acc.studentNum, acc.classNum, acc.collection].some((v) => norm(v).includes(q)));
       els.modalAllCount.textContent = String(list.length);
       els.allStudentsModalList.innerHTML = list.length
         ? list.map((acc) => renderAccountCard(acc, "حذف نهائي")).join("")
@@ -568,10 +572,11 @@
     function openStudentDetails(acc) {
       selectedAccountKey = acc.key;
       const amount = Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0;
-      els.detailsStudentName.textContent = acc.name || acc.studentName || acc.email || acc.key;
+      els.detailsStudentName.textContent = acc.name || acc.studentName || acc.email || acc.id;
       els.counterStartInput.value = String(Number(acc.counterStartDzd ?? amount));
       els.detailsGrid.innerHTML = `
         <div class="detail-item"><span>البريد الإلكتروني</span><strong>${escapeHtml(acc.email || "—")}</strong></div>
+        <div class="detail-item"><span>المجموعة</span><strong>${escapeHtml(acc.collection)}</strong></div>
         <div class="detail-item"><span>الرصيد / العداد الحالي</span><strong>${escapeHtml(formatMoney(amount))}</strong></div>
         <div class="detail-item"><span>رقم بداية العداد</span><strong>${escapeHtml(formatMoney(acc.counterStartDzd ?? 0))}</strong></div>
         <div class="detail-item"><span>حالة العداد</span><strong>${isCounterRunning(acc) ? "يعمل" : "متوقف"}</strong></div>
@@ -592,41 +597,57 @@
       return true;
     }
 
-    function applySnapshotDocs(snap) {
-      allAccounts = snap.docs.map((d) => ({ key: d.id, ...d.data() }));
+    function mergeAndRender() {
+      allAccounts = DATA_COLLECTIONS.flatMap((col) => docsByCollection[col] || []);
       refreshHeaderTotals();
       updateGlobalBadge();
       renderAll();
       if (els.allStudentsModal.classList.contains("open")) renderAllStudentsModal();
       if (selectedAccountKey && els.studentDetailsModal.classList.contains("open")) {
-        const updated = allAccounts.find((x) => x.key === selectedAccountKey);
+        const updated = findAccount(selectedAccountKey);
         if (updated) openStudentDetails(updated);
       }
     }
 
+    function clearListeners() {
+      unsubscribers.forEach((unsub) => unsub());
+      unsubscribers = [];
+    }
+
     function subscribeAccounts() {
-      if (unsubscribeAccounts) {
-        unsubscribeAccounts();
-        unsubscribeAccounts = null;
-      }
-      unsubscribeAccounts = onSnapshot(
-        collection(dataDb, ACCOUNTS_COLLECTION),
-        (snap) => applySnapshotDocs(snap),
-        (err) => {
-          const code = err?.code ? ` (${err.code})` : "";
-          showToast(`تعذر قراءة الحسابات من Wadiaa Data${code}: ${err?.message || ""}`);
-        }
-      );
+      clearListeners();
+      docsByCollection = { accounts: [], students: [] };
+
+      DATA_COLLECTIONS.forEach((colName) => {
+        const unsub = onSnapshot(
+          collection(dataDb, colName),
+          (snap) => {
+            docsByCollection[colName] = snap.docs.map((d) => ({
+              key: makeKey(colName, d.id),
+              id: d.id,
+              collection: colName,
+              ...d.data()
+            }));
+            mergeAndRender();
+          },
+          (err) => {
+            const code = err?.code ? ` (${err.code})` : "";
+            showToast(`تعذر قراءة ${colName} من Wadiaa Data${code}: ${err?.message || ""}`);
+          }
+        );
+        unsubscribers.push(unsub);
+      });
     }
 
     async function setAccountStatus(key, active) {
       if (!requireAuth()) return;
+      const acc = findAccount(key);
+      if (!acc) return;
       busyId = key;
       renderAll();
       renderAllStudentsModal();
       try {
-        const acc = allAccounts.find((x) => x.key === key);
-        await updateDoc(doc(dataDb, ACCOUNTS_COLLECTION, key), {
+        await updateDoc(doc(dataDb, acc.collection, acc.id), {
           enabled: active,
           isActive: active,
           subscriptionSuspended: !active,
@@ -637,7 +658,7 @@
             type: active ? "activate" : "suspend",
             label: active ? "تفعيل الحساب وتشغيل العداد" : "إيقاف الحساب والعداد",
             at: new Date().toISOString(),
-            amountDzd: Number(acc?.amountDzd ?? acc?.balanceDzd ?? 0) || 0
+            amountDzd: Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0
           })
         });
         showToast(active ? "تم تفعيل الحساب" : "تم إيقاف الحساب");
@@ -652,11 +673,13 @@
 
     async function deleteAccountPermanent(key) {
       if (!requireAuth()) return;
+      const acc = findAccount(key);
+      if (!acc) return;
       busyId = key;
       renderAll();
       renderAllStudentsModal();
       try {
-        await deleteDoc(doc(dataDb, ACCOUNTS_COLLECTION, key));
+        await deleteDoc(doc(dataDb, acc.collection, acc.id));
         showToast("تم حذف الحساب نهائياً");
       } catch (err) {
         showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر حذف الحساب"}`);
@@ -677,7 +700,7 @@
           const chunk = targets.slice(i, i + 450);
           const batch = writeBatch(dataDb);
           chunk.forEach((acc) => {
-            batch.update(doc(dataDb, ACCOUNTS_COLLECTION, acc.key), payloadBuilder(acc));
+            batch.update(doc(dataDb, acc.collection, acc.id), payloadBuilder(acc));
           });
           await batch.commit();
         }
@@ -734,9 +757,11 @@
 
     els.setCounterStartBtn.addEventListener("click", async () => {
       if (!requireAuth() || !selectedAccountKey) return;
+      const acc = findAccount(selectedAccountKey);
+      if (!acc) return;
       const startVal = Math.max(0, Number(els.counterStartInput.value) || 0);
       try {
-        await updateDoc(doc(dataDb, ACCOUNTS_COLLECTION, selectedAccountKey), {
+        await updateDoc(doc(dataDb, acc.collection, acc.id), {
           counterStartDzd: startVal,
           amountDzd: startVal,
           dailyRate: DAILY_RATE_DZD,
@@ -756,9 +781,10 @@
 
     els.startCounterBtn.addEventListener("click", async () => {
       if (!requireAuth() || !selectedAccountKey) return;
-      const acc = allAccounts.find((x) => x.key === selectedAccountKey);
+      const acc = findAccount(selectedAccountKey);
+      if (!acc) return;
       try {
-        await updateDoc(doc(dataDb, ACCOUNTS_COLLECTION, selectedAccountKey), {
+        await updateDoc(doc(dataDb, acc.collection, acc.id), {
           counterRunning: true,
           enabled: true,
           isActive: true,
@@ -768,7 +794,7 @@
             type: "start_counter",
             label: "بدء العداد",
             at: new Date().toISOString(),
-            amountDzd: Number(acc?.amountDzd ?? acc?.balanceDzd ?? 0) || 0
+            amountDzd: Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0
           })
         });
         showToast("تم بدء العداد");
@@ -779,16 +805,17 @@
 
     els.stopCounterBtn.addEventListener("click", async () => {
       if (!requireAuth() || !selectedAccountKey) return;
-      const acc = allAccounts.find((x) => x.key === selectedAccountKey);
+      const acc = findAccount(selectedAccountKey);
+      if (!acc) return;
       try {
-        await updateDoc(doc(dataDb, ACCOUNTS_COLLECTION, selectedAccountKey), {
+        await updateDoc(doc(dataDb, acc.collection, acc.id), {
           counterRunning: false,
           updatedAt: serverTimestamp(),
           billingHistory: arrayUnion({
             type: "stop_counter",
             label: "إيقاف العداد",
             at: new Date().toISOString(),
-            amountDzd: Number(acc?.amountDzd ?? acc?.balanceDzd ?? 0) || 0
+            amountDzd: Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0
           })
         });
         showToast("تم إيقاف العداد");
@@ -809,7 +836,7 @@
       }
       const card = e.target.closest("[data-details-key]");
       if (card) {
-        const acc = allAccounts.find((x) => x.key === card.dataset.detailsKey);
+        const acc = findAccount(card.dataset.detailsKey);
         if (acc) openStudentDetails(acc);
       }
     }
@@ -867,16 +894,14 @@
 
     onAuthStateChanged(auth, (user) => {
       currentUser = user;
-      if (unsubscribeAccounts) {
-        unsubscribeAccounts();
-        unsubscribeAccounts = null;
-      }
+      clearListeners();
       if (user) {
         els.authFields.style.display = "none";
         els.gearWrap.style.display = "inline-flex";
         els.currentUserEmail.textContent = user.email || "";
         subscribeAccounts();
       } else {
+        docsByCollection = { accounts: [], students: [] };
         allAccounts = [];
         els.gearWrap.style.display = "none";
         els.authFields.style.display = "flex";
@@ -911,8 +936,16 @@
       els.gearMenu.classList.remove("open");
       if (!requireAuth()) return;
       try {
-        const snap = await getDocs(collection(dataDb, ACCOUNTS_COLLECTION));
-        applySnapshotDocs(snap);
+        for (const colName of DATA_COLLECTIONS) {
+          const snap = await getDocs(collection(dataDb, colName));
+          docsByCollection[colName] = snap.docs.map((d) => ({
+            key: makeKey(colName, d.id),
+            id: d.id,
+            collection: colName,
+            ...d.data()
+          }));
+        }
+        mergeAndRender();
         showToast("تم تحديث البيانات");
       } catch (err) {
         showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر التحديث"}`);
