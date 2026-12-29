@@ -19,29 +19,20 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
-    .container { max-width: 1060px; margin: 0 auto; padding: 20px; }
+    .container { max-width: 980px; margin: 0 auto; padding: 20px; }
     .header {
       display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
       background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px;
-      position: relative;
     }
-    .header h1 { margin: 0; font-size: 21px; }
-    .top-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .total-pill {
+    .header h1 { margin: 0; font-size: 20px; }
+    .stats { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
       background: var(--card); border: 1px solid var(--line); border-radius: 10px;
       padding: 7px 12px; font-size: 13px; display: flex; gap: 6px; align-items: center;
     }
-    .total-pill b { font-size: 16px; color: #60a5fa; }
-    .total-pill.money b { color: #4ade80; }
-    .gear-group { display: inline-flex; gap: 6px; align-items: center; position: relative; }
-    .gear-wrap { position: relative; }
-    .gear-menu {
-      display: none; position: absolute; left: 0; top: 46px; min-width: 230px;
-      background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-      padding: 12px; z-index: 60; box-shadow: 0 12px 30px rgba(0,0,0,.45);
-    }
-    .gear-menu.open { display: flex; flex-direction: column; gap: 8px; }
-    .user-email { font-size: 12px; color: var(--muted); word-break: break-all; }
+    .pill b { color: #60a5fa; font-size: 16px; }
+    .pill.money b { color: #4ade80; }
+    .auth-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     input, button {
       border-radius: 10px; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px;
     }
@@ -54,135 +45,43 @@
     button.danger { background: var(--danger); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    .isolated-bar {
-      margin: 14px 0; padding: 12px 16px; border-radius: 14px;
-      background: #0b1220; border: 1px dashed #475569;
-      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
-    }
-    .isolated-left { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .isolated-title { font-size: 14px; font-weight: 700; color: #e2e8f0; }
-    .status-badge { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .status-badge.active { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
-    .status-badge.suspended { background: rgba(220, 38, 38, 0.2); color: #f87171; }
-
-    .global-counter-bar {
+    .search-panel {
       margin: 14px 0; padding: 14px 16px; border-radius: 14px;
       background: var(--panel); border: 1px solid var(--line);
-      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+      display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end;
     }
-    .global-counter-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .global-counter-controls input { width: 190px; }
+    .search-panel label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
 
-    .search-name-box {
-      background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-      padding: 14px 16px; margin: 14px 0;
-    }
-    .search-name-box label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
-
-    .box {
-      background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-      padding: 16px; margin-bottom: 16px;
-    }
-    .box-toggle {
-      width: 100%; background: var(--card); border: 1px solid var(--line); color: var(--text);
-      text-align: right; display: flex; justify-content: space-between; align-items: center;
-      padding: 12px 14px; border-radius: 10px; font-size: 15px;
-    }
-    .box-body { display: none; margin-top: 14px; }
-    .box-body.open { display: flex; flex-direction: column; gap: 12px; }
-
-    .unified-grid {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
-    }
-    .unified-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
-    .bulk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-
-    .list-wrap {
-      display: none;
+    .list-panel {
       background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
     }
-    .list-wrap.visible { display: block; }
     .list-head {
-      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
-      padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px;
+      padding: 12px 16px; border-bottom: 1px solid var(--line);
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; font-size: 14px;
     }
-    .list-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .scope-chip {
-      background: var(--card); border: 1px solid var(--line); color: #93c5fd;
-      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
-    }
-    .scope-chip.money { color: #4ade80; border-color: rgba(74, 222, 128, 0.35); }
-    .account-card {
+    .student-row {
       padding: 14px 16px; border-bottom: 1px solid var(--line);
-      display: flex; flex-direction: column; gap: 10px;
-      cursor: pointer; transition: background 0.15s ease;
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
     }
-    .account-card:hover { background: rgba(30, 41, 59, 0.55); }
-    .account-card:last-child { border-bottom: none; }
-    .account-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .code-tag {
-      background: rgba(37, 99, 235, 0.18); border: 1px solid rgba(96, 165, 250, 0.35);
-      color: #93c5fd; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    .student-row:last-child { border-bottom: none; }
+    .student-info { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tag {
+      background: var(--card); border: 1px solid var(--line); color: #cbd5e1;
+      padding: 3px 9px; border-radius: 8px; font-size: 12px; font-weight: 700;
     }
-    .money-tag {
-      background: rgba(22, 163, 74, 0.18); border: 1px solid rgba(74, 222, 128, 0.35);
-      color: #4ade80; padding: 2px 9px; border-radius: 8px; font-size: 12px; font-weight: 700;
-    }
-    .date-chip {
-      font-size: 12px; color: #cbd5e1; background: var(--card);
-      border: 1px solid var(--line); padding: 2px 8px; border-radius: 8px;
-    }
+    .tag.money { color: #4ade80; border-color: rgba(74, 222, 128, 0.35); }
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .badge.active { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
     .badge.suspended { background: rgba(220, 38, 38, 0.2); color: #f87171; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-
-    .counter-box {
-      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px;
-    }
-    .counter-box input { width: 170px; }
-
-    .modal-backdrop {
-      display: none; position: fixed; inset: 0; z-index: 120;
-      background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px);
-      align-items: center; justify-content: center; padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-card {
-      width: 100%; max-width: 780px; max-height: 88vh; overflow-y: auto;
-      background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
-      padding: 18px; display: flex; flex-direction: column; gap: 14px;
-      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55);
-    }
-    .modal-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      border-bottom: 1px solid var(--line); padding-bottom: 10px;
-    }
-    .modal-head h2 { margin: 0; font-size: 17px; }
-    .detail-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
-    }
-    .detail-item {
-      background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
-      display: flex; flex-direction: column; gap: 4px;
-    }
-    .detail-item span { font-size: 12px; color: var(--muted); }
-    .detail-item strong { font-size: 14px; color: var(--text); }
-    .history-list { display: flex; flex-direction: column; gap: 8px; }
-    .history-row {
-      background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-      padding: 10px 12px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
-    }
 
     .toast {
       position: fixed; bottom: 18px; left: 18px; background: #020617; color: #fff;
       border: 1px solid var(--line); padding: 12px 16px; border-radius: 10px; font-size: 13px;
       display: none; z-index: 200; max-width: 90vw;
     }
-    @media (max-width: 760px) {
-      .unified-grid, .detail-grid { grid-template-columns: 1fr; }
+    @media (max-width: 680px) {
+      .search-panel { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -190,138 +89,46 @@
   <div class="container">
     <div class="header">
       <h1>وديعة للحسابات</h1>
-      <div class="top-right">
-        <div class="total-pill">
-          <span>التلاميذ</span>
-          <b id="totalPupilsCount">0</b>
+      <div class="stats">
+        <div class="pill">
+          <span>عدد التلاميذ</span>
+          <b id="totalStudentsCount">0</b>
         </div>
-        <div class="total-pill money">
-          <span>إجمالي المال</span>
+        <div class="pill money">
+          <span>مجموع العداد</span>
           <b id="totalMoneyCount">0 دج</b>
         </div>
+      </div>
 
-        <form id="authFields" style="display:flex; flex-wrap:wrap; gap:8px; margin:0;">
-          <input id="emailInput" type="email" placeholder="البريد الإلكتروني" autocomplete="username" />
-          <input id="passInput" type="password" placeholder="كلمة المرور" autocomplete="current-password" />
-          <button id="loginBtn" type="submit">تسجيل دخول</button>
-          <button id="signupBtn" class="secondary" type="button">إنشاء حساب</button>
-        </form>
+      <form class="auth-row" id="authForm">
+        <input id="emailInput" type="email" placeholder="البريد الإلكتروني (Connect)" autocomplete="username" />
+        <input id="passInput" type="password" placeholder="كلمة المرور" autocomplete="current-password" />
+        <button id="loginBtn" type="submit">تسجيل دخول</button>
+        <button id="signupBtn" class="secondary" type="button">إنشاء حساب</button>
+      </form>
 
-        <div class="gear-group" id="gearWrap" style="display:none;">
-          <button id="openAllStudentsModalBtn" class="secondary" type="button" title="كل التلاميذ" aria-label="كل التلاميذ">⚙ التلاميذ</button>
-          <div class="gear-wrap">
-            <button id="gearBtn" class="secondary" type="button" aria-label="الإعدادات">⚙</button>
-            <div class="gear-menu" id="gearMenu">
-              <div class="user-email" id="currentUserEmail"></div>
-              <button id="refreshBtn" class="secondary" type="button">تحديث البيانات</button>
-              <button id="logoutBtn" class="danger" type="button">تسجيل الخروج</button>
-            </div>
-          </div>
-        </div>
+      <div class="auth-row" id="userBar" style="display:none;">
+        <span id="userEmailLabel" style="font-size:13px; color:#94a3b8;"></span>
+        <button id="refreshBtn" class="secondary" type="button">تحديث</button>
+        <button id="logoutBtn" class="danger" type="button">خروج</button>
       </div>
     </div>
 
-    <div class="isolated-bar">
-      <div class="isolated-left">
-        <span class="isolated-title">تفعيل وإيقاف كل الحسابات</span>
-        <span class="status-badge active" id="globalStatusBadge">نشط</span>
-      </div>
-      <div class="bulk-actions">
-        <button id="activateAllBtn" class="ok" type="button">تفعيل كل الحسابات</button>
-        <button id="suspendAllBtn" class="warn" type="button">إيقاف كل الحسابات</button>
-      </div>
-    </div>
-
-    <div class="global-counter-bar">
-      <div class="isolated-left">
-        <span class="isolated-title">تحكم العداد لكل الحسابات</span>
-        <span class="status-badge active" id="globalCounterBadge">العداد يعمل</span>
-      </div>
-      <div class="global-counter-controls">
-        <input id="globalCounterStartInput" type="number" min="0" step="1" placeholder="رقم بداية العداد (دج)" />
-        <button id="applyGlobalCounterStartBtn" type="button">تطبيق على الكل</button>
-        <button id="startGlobalCounterBtn" class="ok" type="button">تشغيل العداد للكل</button>
-        <button id="stopGlobalCounterBtn" class="warn" type="button">إيقاف العداد للكل</button>
-      </div>
-    </div>
-
-    <div class="search-name-box">
+    <div class="search-panel">
       <label>
-        البحث عن التلميذ بالاسم واللقب
-        <input id="nameSearchInput" type="text" placeholder="اكتب الاسم أو اللقب..." autocomplete="off" />
+        بحث بالاسم واللقب أو رقم الـ PIN
+        <input id="searchInput" type="text" placeholder="اكتب اسم التلميذ ولقبه أو رقم الـ PIN..." autocomplete="off" />
       </label>
+      <button id="clearBtn" class="secondary" type="button">مسح البحث</button>
     </div>
 
-    <div class="box">
-      <button id="toggleStudentsBox" class="box-toggle" type="button">
-        <span>تلاميذ</span>
-        <span>▾</span>
-      </button>
-      <div class="box-body open" id="studentsBoxBody">
-        <div class="unified-grid">
-          <label>
-            رقم المدرسة
-            <input id="schoolInput" type="text" placeholder="مثال: 012" autocomplete="off" />
-          </label>
-          <label>
-            رقم الـ PIN
-            <input id="pinInput" type="text" placeholder="مثال: 4589" autocomplete="off" />
-          </label>
-          <label>
-            رقم التلميذ
-            <input id="studentInput" type="text" placeholder="مثال: 001" autocomplete="off" />
-          </label>
-        </div>
-
-        <div class="bulk-actions">
-          <button id="activateScopeBtn" class="ok" type="button">تفعيل</button>
-          <button id="suspendScopeBtn" class="warn" type="button">إيقاف</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="list-wrap" id="listWrap">
+    <div class="list-panel">
       <div class="list-head">
-        <div class="list-meta">
-          <span id="listTitle">عدد التلاميذ</span>
-          <span class="scope-chip" id="listScopeBadge">0</span>
-          <span class="scope-chip money" id="listMoneyBadge">0 دج</span>
-        </div>
-        <button id="clearFiltersBtn" class="secondary" type="button">مسح الفلاتر</button>
+        <span>لائحة التلاميذ المسجلين (Wadiaa Data / accounts)</span>
+        <span id="shownCount">0</span>
       </div>
-      <div id="studentsList"></div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="allStudentsModal" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2>جميع التلاميذ المسجلين (<span id="modalAllCount">0</span>)</h2>
-        <button id="closeAllStudentsModalBtn" class="secondary" type="button">إغلاق</button>
-      </div>
-      <input id="modalFilterInput" type="text" placeholder="تصفية بالاسم أو المدرسة أو PIN..." />
-      <div id="allStudentsModalList"></div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="studentDetailsModal" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2 id="detailsStudentName">تفاصيل التلميذ</h2>
-        <button id="closeDetailsModalBtn" class="secondary" type="button">إغلاق</button>
-      </div>
-
-      <div class="counter-box">
-        <input id="counterStartInput" type="number" min="0" step="1" placeholder="رقم بداية العداد (دج)" />
-        <button id="setCounterStartBtn" type="button">تعيين بداية العداد</button>
-        <button id="startCounterBtn" class="ok" type="button">بدء العداد</button>
-        <button id="stopCounterBtn" class="warn" type="button">إيقاف العداد</button>
-      </div>
-
-      <div class="detail-grid" id="detailsGrid"></div>
-      <div>
-        <strong style="display:block; margin-bottom:8px;">سجل التجديدات والتوقفات</strong>
-        <div class="history-list" id="detailsHistoryList"></div>
+      <div id="studentsList">
+        <div class="student-row"><span>سجّل الدخول لعرض التلاميذ.</span></div>
       </div>
     </div>
   </div>
@@ -333,7 +140,6 @@
       onAuthStateChanged,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
-      signInAnonymously,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import {
@@ -344,89 +150,45 @@
       setDoc,
       updateDoc,
       deleteDoc,
-      writeBatch,
-      serverTimestamp,
-      arrayUnion
+      serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
     import { auth, connectDb } from "./wadiaa-connect.js";
-    import { dataAuth, dataDb } from "./wadiaa-data.js";
+    import { dataDb } from "./wadiaa-data.js";
 
-    const DATA_COLLECTIONS = ["accounts", "students"];
+    const ACCOUNTS_COLLECTION = "accounts";
     const CONNECT_USERS_COLLECTION = "users";
-    const DAILY_RATE_DZD = 6;
 
     const els = {
-      authFields: document.getElementById("authFields"),
-      gearWrap: document.getElementById("gearWrap"),
-      gearBtn: document.getElementById("gearBtn"),
-      gearMenu: document.getElementById("gearMenu"),
-      currentUserEmail: document.getElementById("currentUserEmail"),
+      totalStudentsCount: document.getElementById("totalStudentsCount"),
+      totalMoneyCount: document.getElementById("totalMoneyCount"),
+      authForm: document.getElementById("authForm"),
       emailInput: document.getElementById("emailInput"),
       passInput: document.getElementById("passInput"),
-      loginBtn: document.getElementById("loginBtn"),
       signupBtn: document.getElementById("signupBtn"),
-      logoutBtn: document.getElementById("logoutBtn"),
+      userBar: document.getElementById("userBar"),
+      userEmailLabel: document.getElementById("userEmailLabel"),
       refreshBtn: document.getElementById("refreshBtn"),
-      openAllStudentsModalBtn: document.getElementById("openAllStudentsModalBtn"),
-      totalPupilsCount: document.getElementById("totalPupilsCount"),
-      totalMoneyCount: document.getElementById("totalMoneyCount"),
-      globalStatusBadge: document.getElementById("globalStatusBadge"),
-      globalCounterBadge: document.getElementById("globalCounterBadge"),
-      globalCounterStartInput: document.getElementById("globalCounterStartInput"),
-      applyGlobalCounterStartBtn: document.getElementById("applyGlobalCounterStartBtn"),
-      startGlobalCounterBtn: document.getElementById("startGlobalCounterBtn"),
-      stopGlobalCounterBtn: document.getElementById("stopGlobalCounterBtn"),
-      suspendAllBtn: document.getElementById("suspendAllBtn"),
-      activateAllBtn: document.getElementById("activateAllBtn"),
-      nameSearchInput: document.getElementById("nameSearchInput"),
-      toggleStudentsBox: document.getElementById("toggleStudentsBox"),
-      studentsBoxBody: document.getElementById("studentsBoxBody"),
-      schoolInput: document.getElementById("schoolInput"),
-      pinInput: document.getElementById("pinInput"),
-      studentInput: document.getElementById("studentInput"),
-      activateScopeBtn: document.getElementById("activateScopeBtn"),
-      suspendScopeBtn: document.getElementById("suspendScopeBtn"),
-      listWrap: document.getElementById("listWrap"),
-      clearFiltersBtn: document.getElementById("clearFiltersBtn"),
-      listTitle: document.getElementById("listTitle"),
-      listScopeBadge: document.getElementById("listScopeBadge"),
-      listMoneyBadge: document.getElementById("listMoneyBadge"),
+      logoutBtn: document.getElementById("logoutBtn"),
+      searchInput: document.getElementById("searchInput"),
+      clearBtn: document.getElementById("clearBtn"),
+      shownCount: document.getElementById("shownCount"),
       studentsList: document.getElementById("studentsList"),
-      allStudentsModal: document.getElementById("allStudentsModal"),
-      closeAllStudentsModalBtn: document.getElementById("closeAllStudentsModalBtn"),
-      modalAllCount: document.getElementById("modalAllCount"),
-      modalFilterInput: document.getElementById("modalFilterInput"),
-      allStudentsModalList: document.getElementById("allStudentsModalList"),
-      studentDetailsModal: document.getElementById("studentDetailsModal"),
-      closeDetailsModalBtn: document.getElementById("closeDetailsModalBtn"),
-      detailsStudentName: document.getElementById("detailsStudentName"),
-      counterStartInput: document.getElementById("counterStartInput"),
-      setCounterStartBtn: document.getElementById("setCounterStartBtn"),
-      startCounterBtn: document.getElementById("startCounterBtn"),
-      stopCounterBtn: document.getElementById("stopCounterBtn"),
-      detailsGrid: document.getElementById("detailsGrid"),
-      detailsHistoryList: document.getElementById("detailsHistoryList"),
       toast: document.getElementById("toast")
     };
 
     let currentUser = null;
-    let selectedAccountKey = null;
-    let allAccounts = [];
-    let docsByCollection = { accounts: [], students: [] };
+    let accounts = [];
     let busyId = null;
-    let isBulkBusy = false;
-    let unsubscribers = [];
+    let unsubscribeAccounts = null;
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
-    const formatMoney = (val) => `${(Number(val) || 0).toLocaleString("en-US")} دج`;
-    const makeKey = (col, id) => `${col}::${id}`;
-    const findAccount = (key) => allAccounts.find((x) => x.key === key);
+    const formatMoney = (v) => `${(Number(v) || 0).toLocaleString("en-US")} دج`;
 
     function showToast(msg) {
       els.toast.textContent = msg;
       els.toast.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { els.toast.style.display = "none"; }, 5000);
+      showToast._t = setTimeout(() => { els.toast.style.display = "none"; }, 4500);
     }
 
     function escapeHtml(str) {
@@ -435,451 +197,138 @@
       }[m]));
     }
 
-    function toDateSafe(val) {
-      if (!val) return null;
-      if (typeof val?.toDate === "function") return val.toDate();
-      if (typeof val?.seconds === "number") return new Date(val.seconds * 1000);
-      const d = new Date(val);
-      return Number.isNaN(d.getTime()) ? null : d;
+    function isActive(acc) {
+      if (acc.subscriptionSuspended === true || acc.emailActivationLocked === true) return false;
+      if (acc.enabled === false || acc.isActive === false) return false;
+      const st = norm(acc.accountStatus || acc.status);
+      return !["suspended", "disabled", "inactive", "blocked", "stopped"].includes(st);
     }
 
-    function formatDateTime(val) {
-      const d = toDateSafe(val);
-      if (!d) return "—";
-      return d.toLocaleString("ar-DZ", {
-        year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit"
-      });
+    function getFullName(acc) {
+      const combined = [acc.firstName, acc.lastName].filter(Boolean).join(" ").trim();
+      return acc.name || acc.studentName || combined || acc.parentName || acc.email || acc.id;
     }
 
-    function isAccountActive(item) {
-      if (item.subscriptionSuspended === true || item.emailActivationLocked === true) return false;
-      if (item.enabled === false || item.isActive === false) return false;
-      const st = norm(item.accountStatus || item.status);
-      return !["suspended", "suspended_annual_subscription", "disabled", "inactive", "blocked", "stopped"].includes(st);
+    function getPin(acc) {
+      return acc.teacherPin || acc.pin || acc.pinCode || "—";
     }
 
-    function isCounterRunning(item) {
-      return item.counterRunning !== false && isAccountActive(item);
+    function getCounterMoney(acc) {
+      return Number(acc.amountDzd ?? acc.balanceDzd ?? acc.counterStartDzd ?? 0) || 0;
     }
 
-    function getSchoolPinLabel(acc) {
-      const parts = [
-        acc.schoolNum && `مدرسة ${acc.schoolNum}`,
-        acc.teacherPin && `PIN ${acc.teacherPin}`,
-        (acc.studentNum || acc.classNum) && `رقم ${acc.studentNum || acc.classNum}`
-      ].filter(Boolean);
-      return parts.length ? parts.join(" • ") : "—";
-    }
-
-    function refreshHeaderTotals() {
-      const totalMoney = allAccounts.reduce((sum, a) => sum + (Number(a.amountDzd ?? a.balanceDzd ?? 0) || 0), 0);
-      els.totalPupilsCount.textContent = String(allAccounts.length);
+    function render() {
+      const totalMoney = accounts.reduce((sum, a) => sum + getCounterMoney(a), 0);
+      els.totalStudentsCount.textContent = String(accounts.length);
       els.totalMoneyCount.textContent = formatMoney(totalMoney);
-    }
 
-    function updateGlobalBadge() {
-      if (!allAccounts.length || allAccounts.some(isAccountActive)) {
-        els.globalStatusBadge.textContent = "نشط";
-        els.globalStatusBadge.className = "status-badge active";
-      } else {
-        els.globalStatusBadge.textContent = "متوقف";
-        els.globalStatusBadge.className = "status-badge suspended";
-      }
-
-      if (!allAccounts.length || allAccounts.some(isCounterRunning)) {
-        els.globalCounterBadge.textContent = "العداد يعمل";
-        els.globalCounterBadge.className = "status-badge active";
-      } else {
-        els.globalCounterBadge.textContent = "العداد متوقف";
-        els.globalCounterBadge.className = "status-badge suspended";
-      }
-    }
-
-    function getActiveFilters() {
-      return {
-        nameQ: norm(els.nameSearchInput.value),
-        schoolQ: norm(els.schoolInput.value),
-        pinQ: norm(els.pinInput.value),
-        studentQ: norm(els.studentInput.value)
-      };
-    }
-
-    function hasAnyFilter(f) {
-      return Boolean(f.nameQ || f.schoolQ || f.pinQ || f.studentQ);
-    }
-
-    function getFilteredAccounts(f) {
-      return allAccounts.filter((acc) => {
-        const fullName = [acc.name, acc.parentName, acc.studentName].filter(Boolean).join(" ");
-        if (f.nameQ && !norm(fullName).includes(f.nameQ)) return false;
-        if (f.schoolQ && !norm(acc.schoolNum).includes(f.schoolQ)) return false;
-        if (f.pinQ && !norm(acc.teacherPin).includes(f.pinQ)) return false;
-        if (f.studentQ && !norm(acc.studentNum || acc.classNum).includes(f.studentQ)) return false;
-        return true;
-      });
-    }
-
-    function renderAccountCard(acc, deleteLabel) {
-      const active = isAccountActive(acc);
-      const running = isCounterRunning(acc);
-      const disabled = busyId === acc.key || isBulkBusy ? "disabled" : "";
-      const displayName = acc.name || acc.studentName || acc.parentName || acc.email || acc.id;
-      const amount = Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0;
-      return `
-        <div class="account-card" data-details-key="${escapeHtml(acc.key)}">
-          <div class="account-top">
-            <strong>${escapeHtml(displayName)}</strong>
-            <span class="code-tag">${escapeHtml(getSchoolPinLabel(acc))}</span>
-            <span class="date-chip">${escapeHtml(acc.collection)}</span>
-            <span class="money-tag">${escapeHtml(formatMoney(amount))}</span>
-            <span class="date-chip">${running ? "العداد يعمل" : "العداد متوقف"}</span>
-            <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : "موقوف"}</span>
-          </div>
-          <div class="actions">
-            <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تفعيل</button>
-            <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف</button>
-            <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>${deleteLabel}</button>
-          </div>
-        </div>
-      `;
-    }
-
-    function renderAll() {
-      const f = getActiveFilters();
-      if (!currentUser || !hasAnyFilter(f)) {
-        els.listWrap.classList.remove("visible");
-        els.studentsList.innerHTML = "";
-        return;
-      }
-      const filtered = getFilteredAccounts(f);
-      els.listScopeBadge.textContent = String(filtered.length);
-      els.listMoneyBadge.textContent = formatMoney(filtered.reduce((s, a) => s + (Number(a.amountDzd ?? a.balanceDzd ?? 0) || 0), 0));
-      els.listWrap.classList.add("visible");
-      els.studentsList.innerHTML = filtered.length
-        ? filtered.map((acc) => renderAccountCard(acc, "حذف نهائي")).join("")
-        : `<div class="account-card"><div>لا توجد نتائج مطابقة.</div></div>`;
-    }
-
-    function renderAllStudentsModal() {
-      const q = norm(els.modalFilterInput.value);
-      const list = allAccounts.filter((acc) => !q || [acc.name, acc.parentName, acc.studentName, acc.email, acc.schoolNum, acc.teacherPin, acc.studentNum, acc.classNum, acc.collection].some((v) => norm(v).includes(q)));
-      els.modalAllCount.textContent = String(list.length);
-      els.allStudentsModalList.innerHTML = list.length
-        ? list.map((acc) => renderAccountCard(acc, "حذف نهائي")).join("")
-        : `<div class="account-card"><div>لا يوجد تلاميذ مسجلون.</div></div>`;
-    }
-
-    function openStudentDetails(acc) {
-      selectedAccountKey = acc.key;
-      const amount = Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0;
-      els.detailsStudentName.textContent = acc.name || acc.studentName || acc.email || acc.id;
-      els.counterStartInput.value = String(Number(acc.counterStartDzd ?? amount));
-      els.detailsGrid.innerHTML = `
-        <div class="detail-item"><span>البريد الإلكتروني</span><strong>${escapeHtml(acc.email || "—")}</strong></div>
-        <div class="detail-item"><span>المجموعة</span><strong>${escapeHtml(acc.collection)}</strong></div>
-        <div class="detail-item"><span>الرصيد / العداد الحالي</span><strong>${escapeHtml(formatMoney(amount))}</strong></div>
-        <div class="detail-item"><span>رقم بداية العداد</span><strong>${escapeHtml(formatMoney(acc.counterStartDzd ?? 0))}</strong></div>
-        <div class="detail-item"><span>حالة العداد</span><strong>${isCounterRunning(acc) ? "يعمل" : "متوقف"}</strong></div>
-        <div class="detail-item"><span>تاريخ الإنشاء</span><strong>${escapeHtml(formatDateTime(acc.createdAt))}</strong></div>
-      `;
-      const hist = Array.isArray(acc.billingHistory) ? [...acc.billingHistory].reverse() : [];
-      els.detailsHistoryList.innerHTML = hist.length
-        ? hist.map((h) => `<div class="history-row"><span>${escapeHtml(h.label || h.type || "تحديث")}</span><span>${escapeHtml(formatDateTime(h.at))}</span><span>${escapeHtml(formatMoney(h.amountDzd))}</span></div>`).join("")
-        : `<div class="history-row"><span>لا توجد سجلات بعد.</span></div>`;
-      els.studentDetailsModal.classList.add("open");
-    }
-
-    function requireAuth() {
       if (!currentUser) {
-        showToast("سجّل الدخول أولاً");
-        return false;
-      }
-      return true;
-    }
-
-    async function ensureDataAuth() {
-      if (!dataAuth.currentUser) {
-        await signInAnonymously(dataAuth);
-      }
-    }
-
-    function mergeAndRender() {
-      allAccounts = DATA_COLLECTIONS.flatMap((col) => docsByCollection[col] || []);
-      refreshHeaderTotals();
-      updateGlobalBadge();
-      renderAll();
-      if (els.allStudentsModal.classList.contains("open")) renderAllStudentsModal();
-      if (selectedAccountKey && els.studentDetailsModal.classList.contains("open")) {
-        const updated = findAccount(selectedAccountKey);
-        if (updated) openStudentDetails(updated);
-      }
-    }
-
-    function clearListeners() {
-      unsubscribers.forEach((unsub) => unsub());
-      unsubscribers = [];
-    }
-
-    async function subscribeAccounts() {
-      clearListeners();
-      docsByCollection = { accounts: [], students: [] };
-
-      try {
-        await ensureDataAuth();
-      } catch (err) {
-        showToast(`تعذر مصادقة جلسة Wadiaa Data: ${err?.code || err?.message || ""}`);
-      }
-
-      DATA_COLLECTIONS.forEach((colName) => {
-        const unsub = onSnapshot(
-          collection(dataDb, colName),
-          (snap) => {
-            docsByCollection[colName] = snap.docs.map((d) => ({
-              key: makeKey(colName, d.id),
-              id: d.id,
-              collection: colName,
-              ...d.data()
-            }));
-            mergeAndRender();
-          },
-          (err) => {
-            const code = err?.code ? ` (${err.code})` : "";
-            showToast(`تعذر قراءة ${colName} من Wadiaa Data${code}: ${err?.message || ""}`);
-          }
-        );
-        unsubscribers.push(unsub);
-      });
-    }
-
-    async function setAccountStatus(key, active) {
-      if (!requireAuth()) return;
-      const acc = findAccount(key);
-      if (!acc) return;
-      busyId = key;
-      renderAll();
-      renderAllStudentsModal();
-      try {
-        await ensureDataAuth();
-        await updateDoc(doc(dataDb, acc.collection, acc.id), {
-          enabled: active,
-          isActive: active,
-          subscriptionSuspended: !active,
-          accountStatus: active ? "active" : "suspended",
-          counterRunning: active,
-          updatedAt: serverTimestamp(),
-          billingHistory: arrayUnion({
-            type: active ? "activate" : "suspend",
-            label: active ? "تفعيل الحساب وتشغيل العداد" : "إيقاف الحساب والعداد",
-            at: new Date().toISOString(),
-            amountDzd: Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0
-          })
-        });
-        showToast(active ? "تم تفعيل الحساب" : "تم إيقاف الحساب");
-      } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر تحديث الحساب"}`);
-      } finally {
-        busyId = null;
-        renderAll();
-        renderAllStudentsModal();
-      }
-    }
-
-    async function deleteAccountPermanent(key) {
-      if (!requireAuth()) return;
-      const acc = findAccount(key);
-      if (!acc) return;
-      busyId = key;
-      renderAll();
-      renderAllStudentsModal();
-      try {
-        await ensureDataAuth();
-        await deleteDoc(doc(dataDb, acc.collection, acc.id));
-        showToast("تم حذف الحساب نهائياً");
-      } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر حذف الحساب"}`);
-      } finally {
-        busyId = null;
-        renderAll();
-        renderAllStudentsModal();
-      }
-    }
-
-    async function bulkUpdateAccounts(targets, payloadBuilder, toastMsg) {
-      if (!requireAuth() || !targets.length) return;
-      isBulkBusy = true;
-      renderAll();
-      renderAllStudentsModal();
-      try {
-        await ensureDataAuth();
-        for (let i = 0; i < targets.length; i += 450) {
-          const chunk = targets.slice(i, i + 450);
-          const batch = writeBatch(dataDb);
-          chunk.forEach((acc) => {
-            batch.update(doc(dataDb, acc.collection, acc.id), payloadBuilder(acc));
-          });
-          await batch.commit();
-        }
-        showToast(toastMsg);
-      } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر تنفيذ العملية الجماعية"}`);
-      } finally {
-        isBulkBusy = false;
-        renderAll();
-        renderAllStudentsModal();
-      }
-    }
-
-    els.applyGlobalCounterStartBtn.addEventListener("click", async () => {
-      const startVal = Math.max(0, Number(els.globalCounterStartInput.value) || 0);
-      await bulkUpdateAccounts(
-        allAccounts,
-        () => ({
-          counterStartDzd: startVal,
-          amountDzd: startVal,
-          dailyRate: DAILY_RATE_DZD,
-          updatedAt: serverTimestamp()
-        }),
-        `تم ضبط بداية العداد على ${formatMoney(startVal)} لكل الحسابات`
-      );
-    });
-
-    els.startGlobalCounterBtn.addEventListener("click", async () => {
-      await bulkUpdateAccounts(
-        allAccounts,
-        () => ({
-          counterRunning: true,
-          globalCounterRunning: true,
-          enabled: true,
-          isActive: true,
-          accountStatus: "active",
-          updatedAt: serverTimestamp()
-        }),
-        "تم تشغيل العداد لكل الحسابات"
-      );
-    });
-
-    els.stopGlobalCounterBtn.addEventListener("click", async () => {
-      await bulkUpdateAccounts(
-        allAccounts,
-        () => ({
-          counterRunning: false,
-          globalCounterRunning: false,
-          updatedAt: serverTimestamp()
-        }),
-        "تم إيقاف العداد لكل الحسابات"
-      );
-    });
-
-    els.setCounterStartBtn.addEventListener("click", async () => {
-      if (!requireAuth() || !selectedAccountKey) return;
-      const acc = findAccount(selectedAccountKey);
-      if (!acc) return;
-      const startVal = Math.max(0, Number(els.counterStartInput.value) || 0);
-      try {
-        await ensureDataAuth();
-        await updateDoc(doc(dataDb, acc.collection, acc.id), {
-          counterStartDzd: startVal,
-          amountDzd: startVal,
-          dailyRate: DAILY_RATE_DZD,
-          updatedAt: serverTimestamp(),
-          billingHistory: arrayUnion({
-            type: "set_counter",
-            label: `تعيين بداية العداد إلى ${formatMoney(startVal)}`,
-            at: new Date().toISOString(),
-            amountDzd: startVal
-          })
-        });
-        showToast("تم تعيين رقم بداية العداد");
-      } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر تحديث العداد"}`);
-      }
-    });
-
-    els.startCounterBtn.addEventListener("click", async () => {
-      if (!requireAuth() || !selectedAccountKey) return;
-      const acc = findAccount(selectedAccountKey);
-      if (!acc) return;
-      try {
-        await ensureDataAuth();
-        await updateDoc(doc(dataDb, acc.collection, acc.id), {
-          counterRunning: true,
-          enabled: true,
-          isActive: true,
-          accountStatus: "active",
-          updatedAt: serverTimestamp(),
-          billingHistory: arrayUnion({
-            type: "start_counter",
-            label: "بدء العداد",
-            at: new Date().toISOString(),
-            amountDzd: Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0
-          })
-        });
-        showToast("تم بدء العداد");
-      } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر بدء العداد"}`);
-      }
-    });
-
-    els.stopCounterBtn.addEventListener("click", async () => {
-      if (!requireAuth() || !selectedAccountKey) return;
-      const acc = findAccount(selectedAccountKey);
-      if (!acc) return;
-      try {
-        await ensureDataAuth();
-        await updateDoc(doc(dataDb, acc.collection, acc.id), {
-          counterRunning: false,
-          updatedAt: serverTimestamp(),
-          billingHistory: arrayUnion({
-            type: "stop_counter",
-            label: "إيقاف العداد",
-            at: new Date().toISOString(),
-            amountDzd: Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0
-          })
-        });
-        showToast("تم إيقاف العداد");
-      } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر إيقاف العداد"}`);
-      }
-    });
-
-    function handleListClick(e) {
-      const btn = e.target.closest("button[data-action]");
-      if (btn) {
-        e.stopPropagation();
-        const { action, key } = btn.dataset;
-        if (action === "activate") setAccountStatus(key, true);
-        if (action === "suspend") setAccountStatus(key, false);
-        if (action === "delete") deleteAccountPermanent(key);
+        els.shownCount.textContent = "0";
+        els.studentsList.innerHTML = `<div class="student-row"><span>سجّل الدخول لعرض التلاميذ.</span></div>`;
         return;
       }
-      const card = e.target.closest("[data-details-key]");
-      if (card) {
-        const acc = findAccount(card.dataset.detailsKey);
-        if (acc) openStudentDetails(acc);
+
+      const q = norm(els.searchInput.value);
+      const filtered = accounts.filter((acc) => {
+        if (!q) return true;
+        return norm(getFullName(acc)).includes(q) || norm(getPin(acc)).includes(q);
+      });
+
+      els.shownCount.textContent = String(filtered.length);
+
+      if (!filtered.length) {
+        els.studentsList.innerHTML = `<div class="student-row"><span>لا توجد نتائج مطابقة.</span></div>`;
+        return;
       }
+
+      els.studentsList.innerHTML = filtered.map((acc) => {
+        const active = isActive(acc);
+        const disabled = busyId === acc.id ? "disabled" : "";
+        return `
+          <div class="student-row">
+            <div class="student-info">
+              <strong>${escapeHtml(getFullName(acc))}</strong>
+              <span class="tag">PIN: ${escapeHtml(getPin(acc))}</span>
+              <span class="tag money">العداد: ${escapeHtml(formatMoney(getCounterMoney(acc)))}</span>
+              <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : "موقوف"}</span>
+            </div>
+            <div class="actions">
+              <button class="ok" data-action="activate" data-id="${escapeHtml(acc.id)}" ${disabled}>تفعيل الحساب</button>
+              <button class="warn" data-action="suspend" data-id="${escapeHtml(acc.id)}" ${disabled}>إيقاف الحساب</button>
+              <button class="danger" data-action="delete" data-id="${escapeHtml(acc.id)}" ${disabled}>حذف نهائي</button>
+            </div>
+          </div>
+        `;
+      }).join("");
     }
 
-    els.studentsList.addEventListener("click", handleListClick);
-    els.allStudentsModalList.addEventListener("click", handleListClick);
+    function startListener() {
+      if (unsubscribeAccounts) unsubscribeAccounts();
+      unsubscribeAccounts = onSnapshot(
+        collection(dataDb, ACCOUNTS_COLLECTION),
+        (snap) => {
+          accounts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          render();
+        },
+        (err) => {
+          showToast(`تعذر قراءة accounts: ${err?.message || err?.code || ""}`);
+        }
+      );
+    }
 
-    els.activateAllBtn.addEventListener("click", () => bulkUpdateAccounts(allAccounts, () => ({
-      enabled: true, isActive: true, subscriptionSuspended: false, accountStatus: "active", counterRunning: true, updatedAt: serverTimestamp()
-    }), "تم تفعيل كل الحسابات"));
+    els.studentsList.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn || !currentUser) return;
+      const { action, id } = btn.dataset;
+      busyId = id;
+      render();
+      try {
+        const ref = doc(dataDb, ACCOUNTS_COLLECTION, id);
+        if (action === "activate") {
+          await updateDoc(ref, {
+            enabled: true,
+            isActive: true,
+            subscriptionSuspended: false,
+            accountStatus: "active",
+            counterRunning: true,
+            updatedAt: serverTimestamp()
+          });
+          showToast("تم تفعيل الحساب");
+        } else if (action === "suspend") {
+          await updateDoc(ref, {
+            enabled: false,
+            isActive: false,
+            subscriptionSuspended: true,
+            accountStatus: "suspended",
+            counterRunning: false,
+            updatedAt: serverTimestamp()
+          });
+          showToast("تم إيقاف الحساب");
+        } else if (action === "delete") {
+          await deleteDoc(ref);
+          showToast("تم حذف الحساب نهائياً");
+        }
+      } catch (err) {
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر تنفيذ العملية"}`);
+      } finally {
+        busyId = null;
+        render();
+      }
+    });
 
-    els.suspendAllBtn.addEventListener("click", () => bulkUpdateAccounts(allAccounts, () => ({
-      enabled: false, isActive: false, subscriptionSuspended: true, accountStatus: "suspended", counterRunning: false, updatedAt: serverTimestamp()
-    }), "تم إيقاف كل الحسابات"));
+    els.refreshBtn.addEventListener("click", async () => {
+      if (!currentUser) return;
+      try {
+        const snap = await getDocs(collection(dataDb, ACCOUNTS_COLLECTION));
+        accounts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        render();
+        showToast("تم تحديث اللائحة");
+      } catch (err) {
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر التحديث"}`);
+      }
+    });
 
-    els.activateScopeBtn.addEventListener("click", () => bulkUpdateAccounts(getFilteredAccounts(getActiveFilters()), () => ({
-      enabled: true, isActive: true, subscriptionSuspended: false, accountStatus: "active", counterRunning: true, updatedAt: serverTimestamp()
-    }), "تم تفعيل الحسابات المحددة"));
-
-    els.suspendScopeBtn.addEventListener("click", () => bulkUpdateAccounts(getFilteredAccounts(getActiveFilters()), () => ({
-      enabled: false, isActive: false, subscriptionSuspended: true, accountStatus: "suspended", counterRunning: false, updatedAt: serverTimestamp()
-    }), "تم إيقاف الحسابات المحددة"));
-
-    els.authFields.addEventListener("submit", async (e) => {
+    els.authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
         await signInWithEmailAndPassword(auth, els.emailInput.value.trim(), els.passInput.value);
@@ -900,83 +349,37 @@
           source: "wadiaa_accounts",
           createdAt: serverTimestamp()
         }, { merge: true });
-        showToast("تم إنشاء الحساب وتسجيله في Wadiaa Connect");
+        showToast("تم إنشاء الحساب في Wadiaa Connect");
       } catch (err) {
         showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر إنشاء الحساب"}`);
       }
     });
 
-    els.logoutBtn.addEventListener("click", async () => {
-      await signOut(auth);
-      if (dataAuth.currentUser) {
-        await signOut(dataAuth).catch(() => {});
-      }
-      els.gearMenu.classList.remove("open");
+    els.logoutBtn.addEventListener("click", () => signOut(auth));
+    els.searchInput.addEventListener("input", render);
+    els.clearBtn.addEventListener("click", () => {
+      els.searchInput.value = "";
+      render();
     });
 
     onAuthStateChanged(auth, (user) => {
       currentUser = user;
-      clearListeners();
+      if (unsubscribeAccounts) {
+        unsubscribeAccounts();
+        unsubscribeAccounts = null;
+      }
       if (user) {
-        els.authFields.style.display = "none";
-        els.gearWrap.style.display = "inline-flex";
-        els.currentUserEmail.textContent = user.email || "";
-        subscribeAccounts();
+        els.authForm.style.display = "none";
+        els.userBar.style.display = "flex";
+        els.userEmailLabel.textContent = user.email || "";
+        startListener();
       } else {
-        docsByCollection = { accounts: [], students: [] };
-        allAccounts = [];
-        els.gearWrap.style.display = "none";
-        els.authFields.style.display = "flex";
-        refreshHeaderTotals();
-        updateGlobalBadge();
-        renderAll();
+        accounts = [];
+        els.userBar.style.display = "none";
+        els.authForm.style.display = "flex";
+        render();
       }
     });
-
-    els.openAllStudentsModalBtn.addEventListener("click", () => {
-      els.gearMenu.classList.remove("open");
-      if (!requireAuth()) return;
-      renderAllStudentsModal();
-      els.allStudentsModal.classList.add("open");
-    });
-    els.closeAllStudentsModalBtn.addEventListener("click", () => els.allStudentsModal.classList.remove("open"));
-    els.modalFilterInput.addEventListener("input", renderAllStudentsModal);
-    els.closeDetailsModalBtn.addEventListener("click", () => els.studentDetailsModal.classList.remove("open"));
-    els.toggleStudentsBox.addEventListener("click", () => els.studentsBoxBody.classList.toggle("open"));
-    els.gearBtn.addEventListener("click", (e) => { e.stopPropagation(); els.gearMenu.classList.toggle("open"); });
-    document.addEventListener("click", () => els.gearMenu.classList.remove("open"));
-    els.gearMenu.addEventListener("click", (e) => e.stopPropagation());
-    [els.nameSearchInput, els.schoolInput, els.pinInput, els.studentInput].forEach((inp) => inp.addEventListener("input", renderAll));
-    els.clearFiltersBtn.addEventListener("click", () => {
-      els.nameSearchInput.value = "";
-      els.schoolInput.value = "";
-      els.pinInput.value = "";
-      els.studentInput.value = "";
-      renderAll();
-    });
-    els.refreshBtn.addEventListener("click", async () => {
-      els.gearMenu.classList.remove("open");
-      if (!requireAuth()) return;
-      try {
-        await ensureDataAuth();
-        for (const colName of DATA_COLLECTIONS) {
-          const snap = await getDocs(collection(dataDb, colName));
-          docsByCollection[colName] = snap.docs.map((d) => ({
-            key: makeKey(colName, d.id),
-            id: d.id,
-            collection: colName,
-            ...d.data()
-          }));
-        }
-        mergeAndRender();
-        showToast("تم تحديث البيانات");
-      } catch (err) {
-        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر التحديث"}`);
-      }
-    });
-
-    refreshHeaderTotals();
-    updateGlobalBadge();
   </script>
 </body>
 </html>
