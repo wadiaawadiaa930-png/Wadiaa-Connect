@@ -268,7 +268,7 @@
   <div class="auth-screen" id="authScreen">
     <div class="auth-card">
       <h1>وديعة للحسابات</h1>
-      <p class="auth-subtitle">لوحة الإدارة مخصّصة لحسابات الإدارة المخزّنة في <code>admin</code> — لا يُسمح لحسابات التلاميذ بالدخول</p>
+      <p class="auth-subtitle">لوحة الإدارة مخصّصة لحسابات <code>admin</code> فقط — حسابات <code>students</code> ممنوعة من الدخول</p>
 
       <div class="auth-tabs">
         <button class="auth-tab active" id="tabLoginBtn" type="button">تسجيل الدخول</button>
@@ -494,10 +494,6 @@
     import {
       getFirestore,
       collection,
-      query,
-      where,
-      limit,
-      getDocs,
       onSnapshot,
       doc,
       getDoc,
@@ -804,28 +800,19 @@
       };
     }
 
-    async function isStudentAccount(user) {
-      if (!user?.uid) return false;
+    async function isStudentAccount(uid) {
+      if (!uid) return false;
       try {
-        const byId = await getDoc(doc(db, STUDENTS_COLLECTION, user.uid));
-        if (byId.exists()) return true;
-      } catch (_) {}
-
-      if (user.email) {
-        const normalizedEmail = user.email.trim().toLowerCase();
-        for (const field of ["email", "parentEmail", "studentEmail"]) {
-          try {
-            const snap = await getDocs(query(collection(db, STUDENTS_COLLECTION), where(field, "==", normalizedEmail), limit(1)));
-            if (!snap.empty) return true;
-          } catch (_) {}
-        }
+        const snap = await getDoc(doc(db, STUDENTS_COLLECTION, uid));
+        return snap.exists();
+      } catch (_) {
+        return false;
       }
-      return false;
     }
 
     async function verifyAdminAccess(user) {
       if (!user?.uid) return { ok: false, reason: "غير مخوّل بالدخول." };
-      if (await isStudentAccount(user)) {
+      if (await isStudentAccount(user.uid)) {
         return { ok: false, reason: "حسابات التلاميذ مسجّلة في students ولا يُسمح لها بالدخول إلى تطبيق وديعة للحسابات." };
       }
       try {
@@ -1377,9 +1364,9 @@
       els.signupSubmitBtn.disabled = true;
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, pass1);
-        if (await isStudentAccount(cred.user)) {
+        if (await isStudentAccount(cred.user.uid)) {
           await signOut(auth);
-          showAuthError("هذا البريد مسجّل ضمن حسابات التلاميذ ولا يمكن تحويله إلى حساب إدارة.");
+          showAuthError("هذا الحساب مسجّل ضمن التلاميذ في students ولا يمكن تحويله إلى حساب إدارة.");
           return;
         }
         await updateProfile(cred.user, { displayName: fullName });
