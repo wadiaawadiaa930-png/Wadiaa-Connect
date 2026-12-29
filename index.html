@@ -41,12 +41,12 @@
     button.warn { background: var(--warn); }
     button.danger { background: var(--danger); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .search-panel {
+    .panel-box {
       margin: 14px 0; padding: 14px 16px; border-radius: 14px;
       background: var(--panel); border: 1px solid var(--line);
       display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end;
     }
-    .search-panel label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+    .panel-box label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
     .list-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
     .list-head, .student-row {
       padding: 14px 16px; border-bottom: 1px solid var(--line);
@@ -67,7 +67,7 @@
       display: none; z-index: 200; max-width: 90vw;
     }
     @media (max-width: 640px) {
-      .search-panel { grid-template-columns: 1fr; }
+      .panel-box { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -95,7 +95,16 @@
       </div>
     </div>
 
-    <div class="search-panel">
+    <!-- قسم تغيير العداد لجميع الحسابات -->
+    <div class="panel-box" id="globalCounterBox" style="display:none;">
+      <label>
+        تغيير العداد لجميع الحسابات دفعة واحدة (دج)
+        <input id="globalCounterInput" type="number" min="0" step="1" placeholder="أدخل القيمة الجديدة للعداد (مثال: 5000)" />
+      </label>
+      <button id="applyGlobalCounterBtn" class="ok" type="button">تطبيق على الجميع</button>
+    </div>
+
+    <div class="panel-box">
       <label>
         بحث بالاسم واللقب أو رقم الـ PIN
         <input id="searchInput" type="text" placeholder="اكتب اسم student ولقبه أو رقم الـ PIN..." autocomplete="off" />
@@ -139,6 +148,9 @@
       userEmailLabel: document.getElementById("userEmailLabel"),
       refreshBtn: document.getElementById("refreshBtn"),
       logoutBtn: document.getElementById("logoutBtn"),
+      globalCounterBox: document.getElementById("globalCounterBox"),
+      globalCounterInput: document.getElementById("globalCounterInput"),
+      applyGlobalCounterBtn: document.getElementById("applyGlobalCounterBtn"),
       searchInput: document.getElementById("searchInput"),
       clearBtn: document.getElementById("clearBtn"),
       shownCount: document.getElementById("shownCount"),
@@ -223,8 +235,40 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "تعذر جلب قائمة student");
       students = Array.isArray(data.students) ? data.students : [];
+      if (data.globalAmountDzd !== undefined && data.globalAmountDzd !== null) {
+        els.globalCounterInput.placeholder = `القيمة الحالية: ${data.globalAmountDzd} دج`;
+      }
       render();
     }
+
+    els.applyGlobalCounterBtn.addEventListener("click", async () => {
+      if (!currentUser) return;
+      const val = Number(els.globalCounterInput.value);
+      if (Number.isNaN(val) || val < 0) {
+        return showToast("أدخل رقماً صحيحاً للعداد");
+      }
+      if (!confirm(`هل تريد تغيير العداد لجميع الحسابات إلى ${formatMoney(val)}؟`)) {
+        return;
+      }
+
+      els.applyGlobalCounterBtn.disabled = true;
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: await authHeaders(true),
+          body: JSON.stringify({ action: "setGlobalCounter", amountDzd: val })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "تعذر تحديث العداد العام");
+        els.globalCounterInput.value = "";
+        await loadStudents();
+        showToast(`تم تحديث العداد لجميع الحسابات (${data.updatedCount ?? students.length}) إلى ${formatMoney(val)}`);
+      } catch (err) {
+        showToast(err.message);
+      } finally {
+        els.applyGlobalCounterBtn.disabled = false;
+      }
+    });
 
     els.studentsList.addEventListener("click", async (e) => {
       const btn = e.target.closest("button[data-action]");
@@ -292,6 +336,7 @@
       if (user) {
         els.authForm.style.display = "none";
         els.userBar.style.display = "flex";
+        els.globalCounterBox.style.display = "grid";
         els.userEmailLabel.textContent = user.email || "";
         try {
           await loadStudents();
@@ -301,6 +346,7 @@
       } else {
         students = [];
         els.userBar.style.display = "none";
+        els.globalCounterBox.style.display = "none";
         els.authForm.style.display = "flex";
         render();
       }
