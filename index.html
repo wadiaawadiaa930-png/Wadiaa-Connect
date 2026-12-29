@@ -499,7 +499,6 @@
       getDoc,
       setDoc,
       updateDoc,
-      deleteDoc,
       writeBatch,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -1094,20 +1093,19 @@
           });
           showToast(`تم إيقاف الحساب وتوثيق مبلغه (${formatMoney(lastAmount)})`);
         } else if (action === "delete") {
+          const res = await deleteStudentAccountFn({
+            studentDocId: id,
+            studentUid: target?.uid || "",
+            email: target?.email || ""
+          });
           allAccounts = allAccounts.filter((a) => a.key !== id);
           refreshHeaderTotals();
           updateGlobalBadge();
           renderAll();
           renderAllStudentsModal();
-          try {
-            const res = await deleteStudentAccountFn({ studentDocId: id });
-            showToast(res.data?.authDeleted
-              ? "تم حذف الحساب وماله من Firestore ومن Authentication"
-              : "تم حذف الحساب وماله من Firestore");
-          } catch (_) {
-            await deleteDoc(ref);
-            showToast("تم حذف الحساب وماله من Firestore");
-          }
+          showToast(res.data?.authDeleted
+            ? "تم حذف الحساب وماله من Firestore وحذف البريد من Authentication"
+            : "تم حذف سجل Firestore (لم يُعثر على UID مرتبط في Authentication)");
         }
       } catch (err) {
         showToast("خطأ: " + (err.message || err.code || err));
