@@ -108,7 +108,7 @@
     .gear-group { display: inline-flex; gap: 6px; align-items: center; position: relative; }
     .gear-wrap { position: relative; }
     .gear-menu {
-      display: none; position: fixed; right: 14px; left: 14px; top: 64px; max-width: 360px; margin-inline-start: auto;
+      display: none; position: fixed; right: 14px; left: 14px; top: 64px; max-width: 360px; margin-inline-end: auto;
       max-height: 75vh; overflow-y: auto;
       background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
       padding: 14px; z-index: 90; box-shadow: 0 12px 30px rgba(0,0,0,.6);
@@ -551,14 +551,26 @@
     let currentUser = null;
     let allAccounts = [];
     let globalCounterValue = 0;
+    let externalSuspensionTemplate = "";
     let counterRunning = true;
     let busyId = null;
     let isBulkBusy = false;
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
 
+    function formatMoney(val) {
+      const n = Number(val) || 0;
+      return `${n.toLocaleString("en-US")} دج`;
+    }
+
     function buildSuspensionMessage(amountDzd) {
-      return `هذا الحساب معطل بسبب الاشتراك السنوي يرجى التوجه إلى إدارة المدرسة ودفع المبلغ — آخر ثمن في العداد: ${formatMoney(amountDzd)}`;
+      const formatted = formatMoney(amountDzd);
+      if (externalSuspensionTemplate) {
+        return externalSuspensionTemplate
+          .replaceAll("{amount}", formatted)
+          .replaceAll("{amountDzd}", String(Number(amountDzd) || 0));
+      }
+      return `هذا الحساب معطل بسبب الاشتراك السنوي يرجى التوجه إلى إدارة المدرسة ودفع المبلغ — آخر ثمن في العداد: ${formatted}`;
     }
 
     function showAuthError(msg) {
@@ -585,10 +597,6 @@
       els.loginForm.style.display = "none";
     });
 
-    function formatMoney(val) {
-      const n = Number(val) || 0;
-      return `${n.toLocaleString("en-US")} دج`;
-    }
     function toDateSafe(val) {
       if (!val) return null;
       if (typeof val?.toDate === "function") return val.toDate();
@@ -835,6 +843,9 @@
           globalCounterValue = Number(sData.amountDzd) || 0;
           els.globalCounterInput.placeholder = `الحالي: ${globalCounterValue} دج`;
         }
+        externalSuspensionTemplate = String(
+          sData.suspensionMessageTemplate || sData.wadiaaDataMessage || ""
+        ).trim();
         counterRunning = sData.counterRunning !== false;
       }
       updateCounterUi();
