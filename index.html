@@ -337,6 +337,7 @@
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import {
       collection,
+      getDocs,
       onSnapshot,
       doc,
       setDoc,
@@ -421,7 +422,7 @@
       els.toast.textContent = msg;
       els.toast.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { els.toast.style.display = "none"; }, 4500);
+      showToast._t = setTimeout(() => { els.toast.style.display = "none"; }, 5000);
     }
 
     function escapeHtml(str) {
@@ -468,7 +469,7 @@
     }
 
     function refreshHeaderTotals() {
-      const totalMoney = allAccounts.reduce((sum, a) => sum + (Number(a.amountDzd) || 0), 0);
+      const totalMoney = allAccounts.reduce((sum, a) => sum + (Number(a.amountDzd ?? a.balanceDzd ?? 0) || 0), 0);
       els.totalPupilsCount.textContent = String(allAccounts.length);
       els.totalMoneyCount.textContent = formatMoney(totalMoney);
     }
@@ -506,10 +507,11 @@
 
     function getFilteredAccounts(f) {
       return allAccounts.filter((acc) => {
-        if (f.nameQ && !norm(acc.name).includes(f.nameQ)) return false;
+        const fullName = [acc.name, acc.parentName, acc.studentName].filter(Boolean).join(" ");
+        if (f.nameQ && !norm(fullName).includes(f.nameQ)) return false;
         if (f.schoolQ && !norm(acc.schoolNum).includes(f.schoolQ)) return false;
         if (f.pinQ && !norm(acc.teacherPin).includes(f.pinQ)) return false;
-        if (f.studentQ && !norm(acc.studentNum).includes(f.studentQ)) return false;
+        if (f.studentQ && !norm(acc.studentNum || acc.classNum).includes(f.studentQ)) return false;
         return true;
       });
     }
@@ -518,12 +520,14 @@
       const active = isAccountActive(acc);
       const running = isCounterRunning(acc);
       const disabled = busyId === acc.key || isBulkBusy ? "disabled" : "";
+      const displayName = acc.name || acc.studentName || acc.parentName || acc.email || acc.key;
+      const amount = Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0;
       return `
         <div class="account-card" data-details-key="${escapeHtml(acc.key)}">
           <div class="account-top">
-            <strong>${escapeHtml(acc.name || acc.email || acc.key)}</strong>
+            <strong>${escapeHtml(displayName)}</strong>
             <span class="code-tag">${escapeHtml(getSchoolPinLabel(acc))}</span>
-            <span class="money-tag">${escapeHtml(formatMoney(acc.amountDzd))}</span>
+            <span class="money-tag">${escapeHtml(formatMoney(amount))}</span>
             <span class="date-chip">${running ? "العداد يعمل" : "العداد متوقف"}</span>
             <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : "موقوف"}</span>
           </div>
@@ -545,7 +549,7 @@
       }
       const filtered = getFilteredAccounts(f);
       els.listScopeBadge.textContent = String(filtered.length);
-      els.listMoneyBadge.textContent = formatMoney(filtered.reduce((s, a) => s + (Number(a.amountDzd) || 0), 0));
+      els.listMoneyBadge.textContent = formatMoney(filtered.reduce((s, a) => s + (Number(a.amountDzd ?? a.balanceDzd ?? 0) || 0), 0));
       els.listWrap.classList.add("visible");
       els.studentsList.innerHTML = filtered.length
         ? filtered.map((acc) => renderAccountCard(acc, "حذف نهائي")).join("")
@@ -554,7 +558,7 @@
 
     function renderAllStudentsModal() {
       const q = norm(els.modalFilterInput.value);
-      const list = allAccounts.filter((acc) => !q || [acc.name, acc.email, acc.schoolNum, acc.teacherPin, acc.studentNum].some((v) => norm(v).includes(q)));
+      const list = allAccounts.filter((acc) => !q || [acc.name, acc.parentName, acc.studentName, acc.email, acc.schoolNum, acc.teacherPin, acc.studentNum].some((v) => norm(v).includes(q)));
       els.modalAllCount.textContent = String(list.length);
       els.allStudentsModalList.innerHTML = list.length
         ? list.map((acc) => renderAccountCard(acc, "حذف نهائي")).join("")
@@ -563,11 +567,12 @@
 
     function openStudentDetails(acc) {
       selectedAccountKey = acc.key;
-      els.detailsStudentName.textContent = acc.name || acc.email || acc.key;
-      els.counterStartInput.value = String(Number(acc.counterStartDzd ?? acc.amountDzd ?? 0));
+      const amount = Number(acc.amountDzd ?? acc.balanceDzd ?? 0) || 0;
+      els.detailsStudentName.textContent = acc.name || acc.studentName || acc.email || acc.key;
+      els.counterStartInput.value = String(Number(acc.counterStartDzd ?? amount));
       els.detailsGrid.innerHTML = `
         <div class="detail-item"><span>البريد الإلكتروني</span><strong>${escapeHtml(acc.email || "—")}</strong></div>
-        <div class="detail-item"><span>الرصيد / العداد الحالي</span><strong>${escapeHtml(formatMoney(acc.amountDzd))}</strong></div>
+        <div class="detail-item"><span>الرصيد / العداد الحالي</span><strong>${escapeHtml(formatMoney(amount))}</strong></div>
         <div class="detail-item"><span>رقم بداية العداد</span><strong>${escapeHtml(formatMoney(acc.counterStartDzd ?? 0))}</strong></div>
         <div class="detail-item"><span>حالة العداد</span><strong>${isCounterRunning(acc) ? "يعمل" : "متوقف"}</strong></div>
         <div class="detail-item"><span>تاريخ الإنشاء</span><strong>${escapeHtml(formatDateTime(acc.createdAt))}</strong></div>
@@ -585,6 +590,33 @@
         return false;
       }
       return true;
+    }
+
+    function applySnapshotDocs(snap) {
+      allAccounts = snap.docs.map((d) => ({ key: d.id, ...d.data() }));
+      refreshHeaderTotals();
+      updateGlobalBadge();
+      renderAll();
+      if (els.allStudentsModal.classList.contains("open")) renderAllStudentsModal();
+      if (selectedAccountKey && els.studentDetailsModal.classList.contains("open")) {
+        const updated = allAccounts.find((x) => x.key === selectedAccountKey);
+        if (updated) openStudentDetails(updated);
+      }
+    }
+
+    function subscribeAccounts() {
+      if (unsubscribeAccounts) {
+        unsubscribeAccounts();
+        unsubscribeAccounts = null;
+      }
+      unsubscribeAccounts = onSnapshot(
+        collection(dataDb, ACCOUNTS_COLLECTION),
+        (snap) => applySnapshotDocs(snap),
+        (err) => {
+          const code = err?.code ? ` (${err.code})` : "";
+          showToast(`تعذر قراءة الحسابات من Wadiaa Data${code}: ${err?.message || ""}`);
+        }
+      );
     }
 
     async function setAccountStatus(key, active) {
@@ -605,12 +637,12 @@
             type: active ? "activate" : "suspend",
             label: active ? "تفعيل الحساب وتشغيل العداد" : "إيقاف الحساب والعداد",
             at: new Date().toISOString(),
-            amountDzd: Number(acc?.amountDzd) || 0
+            amountDzd: Number(acc?.amountDzd ?? acc?.balanceDzd ?? 0) || 0
           })
         });
         showToast(active ? "تم تفعيل الحساب" : "تم إيقاف الحساب");
       } catch (err) {
-        showToast(err?.message || "تعذر تحديث الحساب");
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر تحديث الحساب"}`);
       } finally {
         busyId = null;
         renderAll();
@@ -627,7 +659,7 @@
         await deleteDoc(doc(dataDb, ACCOUNTS_COLLECTION, key));
         showToast("تم حذف الحساب نهائياً");
       } catch (err) {
-        showToast(err?.message || "تعذر حذف الحساب");
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر حذف الحساب"}`);
       } finally {
         busyId = null;
         renderAll();
@@ -651,7 +683,7 @@
         }
         showToast(toastMsg);
       } catch (err) {
-        showToast(err?.message || "تعذر تنفيذ العملية الجماعية");
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر تنفيذ العملية الجماعية"}`);
       } finally {
         isBulkBusy = false;
         renderAll();
@@ -718,7 +750,7 @@
         });
         showToast("تم تعيين رقم بداية العداد");
       } catch (err) {
-        showToast(err?.message || "تعذر تحديث العداد");
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر تحديث العداد"}`);
       }
     });
 
@@ -736,12 +768,12 @@
             type: "start_counter",
             label: "بدء العداد",
             at: new Date().toISOString(),
-            amountDzd: Number(acc?.amountDzd) || 0
+            amountDzd: Number(acc?.amountDzd ?? acc?.balanceDzd ?? 0) || 0
           })
         });
         showToast("تم بدء العداد");
       } catch (err) {
-        showToast(err?.message || "تعذر بدء العداد");
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر بدء العداد"}`);
       }
     });
 
@@ -756,12 +788,12 @@
             type: "stop_counter",
             label: "إيقاف العداد",
             at: new Date().toISOString(),
-            amountDzd: Number(acc?.amountDzd) || 0
+            amountDzd: Number(acc?.amountDzd ?? acc?.balanceDzd ?? 0) || 0
           })
         });
         showToast("تم إيقاف العداد");
       } catch (err) {
-        showToast(err?.message || "تعذر إيقاف العداد");
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر إيقاف العداد"}`);
       }
     });
 
@@ -806,7 +838,7 @@
       try {
         await signInWithEmailAndPassword(auth, els.emailInput.value.trim(), els.passInput.value);
       } catch (err) {
-        showToast(err?.message || "فشل تسجيل الدخول");
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "فشل تسجيل الدخول"}`);
       }
     });
 
@@ -824,7 +856,7 @@
         }, { merge: true });
         showToast("تم إنشاء الحساب وتسجيله في Wadiaa Connect");
       } catch (err) {
-        showToast(err?.message || "تعذر إنشاء الحساب");
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر إنشاء الحساب"}`);
       }
     });
 
@@ -843,17 +875,7 @@
         els.authFields.style.display = "none";
         els.gearWrap.style.display = "inline-flex";
         els.currentUserEmail.textContent = user.email || "";
-        unsubscribeAccounts = onSnapshot(collection(dataDb, ACCOUNTS_COLLECTION), (snap) => {
-          allAccounts = snap.docs.map((d) => ({ key: d.id, ...d.data() }));
-          refreshHeaderTotals();
-          updateGlobalBadge();
-          renderAll();
-          if (els.allStudentsModal.classList.contains("open")) renderAllStudentsModal();
-          if (selectedAccountKey && els.studentDetailsModal.classList.contains("open")) {
-            const updated = allAccounts.find((x) => x.key === selectedAccountKey);
-            if (updated) openStudentDetails(updated);
-          }
-        }, (err) => showToast(err?.message || "تعذر قراءة الحسابات"));
+        subscribeAccounts();
       } else {
         allAccounts = [];
         els.gearWrap.style.display = "none";
@@ -885,11 +907,16 @@
       els.studentInput.value = "";
       renderAll();
     });
-    els.refreshBtn.addEventListener("click", () => {
+    els.refreshBtn.addEventListener("click", async () => {
       els.gearMenu.classList.remove("open");
-      refreshHeaderTotals();
-      updateGlobalBadge();
-      renderAll();
+      if (!requireAuth()) return;
+      try {
+        const snap = await getDocs(collection(dataDb, ACCOUNTS_COLLECTION));
+        applySnapshotDocs(snap);
+        showToast("تم تحديث البيانات");
+      } catch (err) {
+        showToast(`${err?.code || "خطأ"}: ${err?.message || "تعذر التحديث"}`);
+      }
     });
 
     refreshHeaderTotals();
