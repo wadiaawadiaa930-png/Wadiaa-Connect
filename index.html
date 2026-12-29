@@ -71,6 +71,7 @@
       border-radius: 10px;
       font-size: 13px;
       display: none;
+      line-height: 1.6;
     }
     .pending-badge {
       align-self: center;
@@ -267,11 +268,11 @@
   <div class="auth-screen" id="authScreen">
     <div class="auth-card">
       <h1>وديعة للحسابات</h1>
-      <p class="auth-subtitle">سجّل الدخول أو أنشئ حساباً جديداً وأكّده عبر بريدك الإلكتروني</p>
+      <p class="auth-subtitle">لوحة الإدارة مخصّصة لحسابات الإدارة المخزّنة في <code>admin</code> — لا يُسمح لحسابات التلاميذ بالدخول</p>
 
       <div class="auth-tabs">
         <button class="auth-tab active" id="tabLoginBtn" type="button">تسجيل الدخول</button>
-        <button class="auth-tab" id="tabSignupBtn" type="button">إنشاء حساب</button>
+        <button class="auth-tab" id="tabSignupBtn" type="button">إنشاء حساب إدارة</button>
       </div>
 
       <div class="auth-error" id="authError"></div>
@@ -279,7 +280,7 @@
       <form class="auth-form" id="loginForm">
         <label>
           البريد الإلكتروني
-          <input id="loginEmail" type="email" placeholder="example@email.com" autocomplete="username" required />
+          <input id="loginEmail" type="email" placeholder="admin@email.com" autocomplete="username" required />
         </label>
         <label>
           كلمة السر
@@ -295,7 +296,7 @@
         </label>
         <label>
           البريد الإلكتروني
-          <input id="signupEmail" type="email" placeholder="example@email.com" autocomplete="username" required />
+          <input id="signupEmail" type="email" placeholder="admin@email.com" autocomplete="username" required />
         </label>
         <label>
           كلمة السر
@@ -305,7 +306,7 @@
           تأكيد كلمة السر
           <input id="signupPass2" type="password" placeholder="أعد إدخال كلمة السر" autocomplete="new-password" minlength="6" required />
         </label>
-        <button type="submit" class="ok" id="signupSubmitBtn">إنشاء الحساب وإرسال رابط التأكيد</button>
+        <button type="submit" class="ok" id="signupSubmitBtn">إنشاء حساب إدارة وإرسال رابط التأكيد</button>
       </form>
     </div>
   </div>
@@ -493,6 +494,10 @@
     import {
       getFirestore,
       collection,
+      query,
+      where,
+      limit,
+      getDocs,
       onSnapshot,
       doc,
       getDoc,
@@ -524,7 +529,8 @@
     const functions = getFunctions(app, "europe-west1");
     const deleteStudentAccountFn = httpsCallable(functions, "deleteStudentAccount");
 
-    const APP_ADMINS_COLLECTION = "wadiaa_connect_admins";
+    const ADMIN_COLLECTION = "admin";
+    const STUDENTS_COLLECTION = "students";
     const COUNTER_STORAGE_KEY = "wadiaa_frozen_counter_dzd";
     const COUNTER_STOPPED_AT_KEY = "wadiaa_counter_stopped_at_ms";
     const DAILY_RATE_DZD = 6;
@@ -608,6 +614,7 @@
     let unsubStudents = null;
     let unsubSettings = null;
     let countdownTimer = null;
+    let authCheckSeq = 0;
 
     if (globalCounterValue > 0) {
       els.globalCounterInput.value = String(globalCounterValue);
@@ -797,19 +804,42 @@
       };
     }
 
-    async function ensureAdminRecord(user) {
-      if (!user?.uid || !user?.email) return;
-      const adminRef = doc(db, APP_ADMINS_COLLECTION, user.uid);
-      const snap = await getDoc(adminRef);
-      if (!snap.exists()) {
-        await setDoc(adminRef, {
-          uid: user.uid,
-          fullName: user.displayName || user.email.split("@")[0],
-          email: user.email,
-          role: "admin",
-          source: "wadiaa_connect",
-          createdAt: serverTimestamp()
-        });
+    async function isStudentAccount(user) {
+      if (!user?.uid) return false;
+      try {
+        const byId = await getDoc(doc(db, STUDENTS_COLLECTION, user.uid));
+        if (byId.exists()) return true;
+      } catch (_) {}
+
+      if (user.email) {
+        const normalizedEmail = user.email.trim().toLowerCase();
+        for (const field of ["email", "parentEmail", "studentEmail"]) {
+          try {
+            const snap = await getDocs(query(collection(db, STUDENTS_COLLECTION), where(field, "==", normalizedEmail), limit(1)));
+            if (!snap.empty) return true;
+          } catch (_) {}
+        }
+      }
+      return false;
+    }
+
+    async function verifyAdminAccess(user) {
+      if (!user?.uid) return { ok: false, reason: "غير مخوّل بالدخول." };
+      if (await isStudentAccount(user)) {
+        return { ok: false, reason: "حسابات التلاميذ مسجّلة في students ولا يُسمح لها بالدخول إلى تطبيق وديعة للحسابات." };
+      }
+      try {
+        const adminSnap = await getDoc(doc(db, ADMIN_COLLECTION, user.uid));
+        if (!adminSnap.exists()) {
+          return { ok: false, reason: "هذا الحساب غير مسجّل في مجموعة admin لإدارة التطبيق." };
+        }
+        const data = adminSnap.data() || {};
+        if (data.role !== "admin") {
+          return { ok: false, reason: "صلاحية هذا الحساب لا تسمح بالدخول إلى لوحة الإدارة." };
+        }
+        return { ok: true };
+      } catch (_) {
+        return { ok: false, reason: "تعذر التحقق من صلاحية الإدارة في مجموعة admin." };
       }
     }
 
@@ -992,7 +1022,7 @@
       if (!currentUser) return;
       startCountdownLoop();
 
-      unsubStudents = onSnapshot(collection(db, "students"), (snap) => {
+      unsubStudents = onSnapshot(collection(db, STUDENTS_COLLECTION), (snap) => {
         allAccounts = snap.docs.map(normalizeStudent);
         refreshHeaderTotals();
         updateGlobalBadge();
@@ -1035,7 +1065,7 @@
       renderAll();
       renderAllStudentsModal();
       try {
-        const ref = doc(db, "students", id);
+        const ref = doc(db, STUDENTS_COLLECTION, id);
         const target = allAccounts.find((a) => a.key === id);
         if (action === "save-amount") {
           const inp = containerEl?.querySelector(`input[data-amount-key="${CSS.escape(id)}"]`);
@@ -1115,7 +1145,7 @@
         const ops = [];
 
         targets.forEach((acc) => {
-          const ref = doc(db, "students", acc.key);
+          const ref = doc(db, STUDENTS_COLLECTION, acc.key);
           if (enabled) {
             ops.push({
               type: "update",
@@ -1197,7 +1227,7 @@
           if (!isActive) {
             payload.suspensionMessage = buildExternalSuspensionMessage(dailyRate);
           }
-          ops.push({ type: "update", ref: doc(db, "students", acc.key), data: payload });
+          ops.push({ type: "update", ref: doc(db, STUDENTS_COLLECTION, acc.key), data: payload });
         });
         await commitBatches(ops);
         globalCounterValue = dailyRate;
@@ -1239,7 +1269,7 @@
             payload.lastCounterDzd = Number(acc.amountDzd) || 0;
             payload.counterStoppedAt = serverTimestamp();
           }
-          ops.push({ type: "update", ref: doc(db, "students", acc.key), data: payload });
+          ops.push({ type: "update", ref: doc(db, STUDENTS_COLLECTION, acc.key), data: payload });
         });
         await commitBatches(ops);
 
@@ -1347,8 +1377,13 @@
       els.signupSubmitBtn.disabled = true;
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, pass1);
+        if (await isStudentAccount(cred.user)) {
+          await signOut(auth);
+          showAuthError("هذا البريد مسجّل ضمن حسابات التلاميذ ولا يمكن تحويله إلى حساب إدارة.");
+          return;
+        }
         await updateProfile(cred.user, { displayName: fullName });
-        await setDoc(doc(db, APP_ADMINS_COLLECTION, cred.user.uid), {
+        await setDoc(doc(db, ADMIN_COLLECTION, cred.user.uid), {
           uid: cred.user.uid,
           fullName,
           email,
@@ -1357,7 +1392,7 @@
           createdAt: serverTimestamp()
         }, { merge: true });
         await sendEmailVerification(cred.user);
-        showToast("تم إرسال رابط التأكيد إلى بريدك الإلكتروني");
+        showToast("تم إنشاء حساب الإدارة في مجموعة admin وإرسال رابط التأكيد");
       } catch (err) {
         showAuthError(mapAuthError(err));
       } finally {
@@ -1368,20 +1403,25 @@
     els.checkVerifiedBtn.addEventListener("click", async () => {
       if (!auth.currentUser) return;
       await auth.currentUser.reload();
-      if (auth.currentUser.emailVerified) {
-        currentUser = auth.currentUser;
-        await ensureAdminRecord(currentUser);
-        els.currentUserEmail.textContent = currentUser.displayName
-          ? `${currentUser.displayName} (${currentUser.email})`
-          : (currentUser.email || "");
-        els.authScreen.style.display = "none";
-        els.verifyScreen.style.display = "none";
-        els.appContainer.style.display = "block";
-        startRealtimeListeners();
-        showToast("تم تأكيد البريد الإلكتروني بنجاح");
-      } else {
+      if (!auth.currentUser.emailVerified) {
         showToast("البريد الإلكتروني غير مؤكد بعد، راجع صندوق الوارد أو الرسائل غير المرغوب فيها");
+        return;
       }
+      const check = await verifyAdminAccess(auth.currentUser);
+      if (!check.ok) {
+        await signOut(auth);
+        showAuthError(check.reason);
+        return;
+      }
+      currentUser = auth.currentUser;
+      els.currentUserEmail.textContent = currentUser.displayName
+        ? `${currentUser.displayName} (${currentUser.email})`
+        : (currentUser.email || "");
+      els.authScreen.style.display = "none";
+      els.verifyScreen.style.display = "none";
+      els.appContainer.style.display = "block";
+      startRealtimeListeners();
+      showToast("تم تأكيد حساب الإدارة بنجاح");
     });
 
     els.resendVerifyBtn.addEventListener("click", async () => {
@@ -1398,6 +1438,7 @@
     els.logoutBtn.addEventListener("click", () => { stopRealtimeListeners(); signOut(auth); });
 
     onAuthStateChanged(auth, async (user) => {
+      const seq = ++authCheckSeq;
       if (!user) {
         stopRealtimeListeners();
         currentUser = null;
@@ -1418,8 +1459,22 @@
         return;
       }
 
+      const check = await verifyAdminAccess(user);
+      if (seq !== authCheckSeq) return;
+      if (!check.ok) {
+        stopRealtimeListeners();
+        currentUser = null;
+        allAccounts = [];
+        els.appContainer.style.display = "none";
+        els.verifyScreen.style.display = "none";
+        els.authScreen.style.display = "flex";
+        showAuthError(check.reason);
+        await signOut(auth);
+        return;
+      }
+
       currentUser = user;
-      try { await ensureAdminRecord(currentUser); } catch (_) {}
+      clearAuthError();
       els.currentUserEmail.textContent = user.displayName
         ? `${user.displayName} (${user.email})`
         : (user.email || "");
