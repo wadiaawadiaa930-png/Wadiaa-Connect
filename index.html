@@ -19,7 +19,7 @@
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); }
-    .container { max-width: 1060px; margin: 0 auto; padding: 20px; }
+    .container { max-width: 1060px; margin: 0 auto; padding: 14px; }
 
     /* شاشة تسجيل الدخول وإنشاء الحساب */
     .auth-screen {
@@ -89,24 +89,29 @@
 
     /* التطبيق الرئيسي */
     .header {
-      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
-      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px;
-      position: relative;
+      display: flex; flex-direction: column; gap: 10px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+      position: sticky; top: 8px; z-index: 50;
     }
-    .header h1 { margin: 0; font-size: 21px; }
-    .top-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .header-top-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .header h1 { margin: 0; font-size: 19px; }
+    .top-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .totals-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .total-pill {
       background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-      padding: 7px 12px; font-size: 13px; display: flex; gap: 6px; align-items: center;
+      padding: 6px 10px; font-size: 12px; display: flex; gap: 6px; align-items: center;
     }
-    .total-pill b { font-size: 16px; color: #60a5fa; }
+    .total-pill b { font-size: 14px; color: #60a5fa; }
     .total-pill.money b { color: #4ade80; }
     .gear-group { display: inline-flex; gap: 6px; align-items: center; position: relative; }
     .gear-wrap { position: relative; }
     .gear-menu {
-      display: none; position: absolute; left: 0; top: 46px; width: 290px;
+      display: none; position: fixed; right: 14px; left: 14px; top: 64px; max-width: 360px; margin-inline-start: auto;
+      max-height: 75vh; overflow-y: auto;
       background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-      padding: 14px; z-index: 60; box-shadow: 0 12px 30px rgba(0,0,0,.45);
+      padding: 14px; z-index: 90; box-shadow: 0 12px 30px rgba(0,0,0,.6);
       flex-direction: column; gap: 10px;
     }
     .gear-menu.open { display: flex; }
@@ -255,7 +260,7 @@
 </head>
 <body>
 
-  <!-- واجهة تسجيل الدخول وإنشاء الحساب (تظهر قبل التطبيق) -->
+  <!-- واجهة تسجيل الدخول وإنشاء الحساب -->
   <div class="auth-screen" id="authScreen">
     <div class="auth-card">
       <h1>وديعة للحسابات</h1>
@@ -305,21 +310,11 @@
   <!-- واجهة التطبيق الرئيسية -->
   <div class="container" id="appContainer" style="display:none;">
     <div class="header">
-      <h1>وديعة للحسابات</h1>
-      <div class="top-right">
-        <div class="total-pill">
-          <span>التلاميذ</span>
-          <b id="totalPupilsCount">0</b>
-        </div>
-        <div class="total-pill money">
-          <span>إجمالي المال</span>
-          <b id="totalMoneyCount">0 دج</b>
-        </div>
-
+      <div class="header-top-row">
+        <h1>وديعة للحسابات</h1>
         <div class="gear-group">
-          <button id="openAllStudentsModalBtn" class="secondary" type="button" title="كل التلاميذ">⚙ التلاميذ</button>
           <div class="gear-wrap">
-            <button id="gearBtn" class="secondary" type="button" aria-label="الإعدادات">⚙</button>
+            <button id="gearBtn" class="secondary" type="button" aria-label="الإعدادات والعداد">⚙</button>
             <div class="gear-menu" id="gearMenu">
               <div class="user-email" id="currentUserEmail"></div>
 
@@ -343,6 +338,20 @@
               <button id="refreshBtn" class="secondary" type="button">تحديث البيانات</button>
               <button id="logoutBtn" class="danger" type="button">تسجيل الخروج</button>
             </div>
+          </div>
+          <button id="openAllStudentsModalBtn" class="secondary" type="button" title="كل التلاميذ">التلاميذ</button>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="totals-row">
+          <div class="total-pill">
+            <span>التلاميذ</span>
+            <b id="totalPupilsCount">0</b>
+          </div>
+          <div class="total-pill money">
+            <span>إجمالي المال</span>
+            <b id="totalMoneyCount">0 دج</b>
           </div>
         </div>
       </div>
