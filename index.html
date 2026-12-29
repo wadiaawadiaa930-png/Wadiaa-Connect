@@ -266,14 +266,30 @@
 </head>
 <body>
 
-  <div class="auth-screen" id="authScreen">
+  <div class="auth-screen" id="gateScreen">
+    <div class="auth-card">
+      <span class="pending-badge">قفل الدخول الأولي</span>
+      <h1>وديعة للحسابات</h1>
+      <p class="auth-subtitle">أدخل كلمة السر للوصول إلى نافذة تسجيل الدخول وإنشاء الحسابات.</p>
+      <div class="auth-error" id="gateError"></div>
+      <form class="auth-form" id="gateForm">
+        <label>
+          كلمة السر
+          <input id="gatePassInput" type="password" placeholder="أدخل كلمة السر..." autocomplete="off" required />
+        </label>
+        <button type="submit" class="ok">متابعة</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="auth-screen" id="authScreen" style="display:none;">
     <div class="auth-card">
       <h1>وديعة للحسابات</h1>
-      <p class="auth-subtitle">الدخول مخصّص حصراً لحسابات الإدارة المعتمدة في تطبيق <strong>وديعة للحسابات</strong>.</p>
+      <p class="auth-subtitle">يمكن لأي حساب منشأ في نظام التوثيق الدخول إلى تطبيق <strong>وديعة للحسابات</strong>.</p>
 
       <div class="auth-tabs">
         <button class="auth-tab active" id="tabLoginBtn" type="button">تسجيل الدخول</button>
-        <button class="auth-tab" id="tabSignupBtn" type="button">إنشاء حساب إدارة</button>
+        <button class="auth-tab" id="tabSignupBtn" type="button">إنشاء حساب</button>
       </div>
 
       <div class="auth-error" id="authError"></div>
@@ -281,7 +297,7 @@
       <form class="auth-form" id="loginForm">
         <label>
           البريد الإلكتروني
-          <input id="loginEmail" type="email" placeholder="admin@email.com" autocomplete="username" required />
+          <input id="loginEmail" type="email" placeholder="user@email.com" autocomplete="username" required />
         </label>
         <label>
           كلمة السر
@@ -297,7 +313,7 @@
         </label>
         <label>
           البريد الإلكتروني
-          <input id="signupEmail" type="email" placeholder="admin@email.com" autocomplete="username" required />
+          <input id="signupEmail" type="email" placeholder="user@email.com" autocomplete="username" required />
         </label>
         <label>
           كلمة السر
@@ -307,7 +323,7 @@
           تأكيد كلمة السر
           <input id="signupPass2" type="password" placeholder="أعد إدخال كلمة السر" autocomplete="new-password" minlength="6" required />
         </label>
-        <button type="submit" class="ok" id="signupSubmitBtn">إنشاء حساب إدارة وإرسال رابط التأكيد</button>
+        <button type="submit" class="ok" id="signupSubmitBtn">إنشاء حساب وإرسال رابط التأكيد</button>
       </form>
     </div>
   </div>
@@ -373,6 +389,7 @@
               </div>
 
               <div class="gear-divider"></div>
+              <button id="lockGateBtn" class="secondary" type="button">قفل شاشة كلمة السر</button>
               <button id="logoutBtn" class="danger" type="button">تسجيل الخروج</button>
             </div>
           </div>
@@ -497,7 +514,6 @@
       collection,
       onSnapshot,
       doc,
-      getDoc,
       setDoc,
       updateDoc,
       writeBatch,
@@ -525,15 +541,20 @@
     const functions = getFunctions(app, "europe-west1");
     const deleteStudentAccountFn = httpsCallable(functions, "deleteStudentAccount");
 
-    const ADMIN_COLLECTION = "admin";
+    const GATE_PASSCODE = "Wadiaa..002231";
+    const GATE_UNLOCKED_KEY = "wadiaa_gate_unlocked_v1";
     const STUDENTS_COLLECTION = "students";
-    const APP_SCOPE_ID = "wadiaa_accounts";
     const COUNTER_STORAGE_KEY = "wadiaa_frozen_counter_dzd";
     const COUNTER_STOPPED_AT_KEY = "wadiaa_counter_stopped_at_ms";
     const DAILY_RATE_DZD = 6;
     const BATCH_LIMIT = 450;
 
     const els = {
+      gateScreen: document.getElementById("gateScreen"),
+      gateForm: document.getElementById("gateForm"),
+      gatePassInput: document.getElementById("gatePassInput"),
+      gateError: document.getElementById("gateError"),
+      lockGateBtn: document.getElementById("lockGateBtn"),
       authScreen: document.getElementById("authScreen"),
       verifyScreen: document.getElementById("verifyScreen"),
       verifyText: document.getElementById("verifyText"),
@@ -600,6 +621,8 @@
       toast: document.getElementById("toast")
     };
 
+    let gateUnlocked = sessionStorage.getItem(GATE_UNLOCKED_KEY) === "1";
+    let latestAuthUser = null;
     let currentUser = null;
     let allAccounts = [];
     let globalCounterValue = Number(localStorage.getItem(COUNTER_STORAGE_KEY)) || 0;
@@ -611,13 +634,79 @@
     let unsubStudents = null;
     let unsubSettings = null;
     let countdownTimer = null;
-    let authCheckSeq = 0;
 
     if (globalCounterValue > 0) {
       els.globalCounterInput.value = String(globalCounterValue);
     }
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
+
+    function syncScreens() {
+      if (!gateUnlocked) {
+        stopRealtimeListeners();
+        currentUser = null;
+        els.appContainer.style.display = "none";
+        els.authScreen.style.display = "none";
+        els.verifyScreen.style.display = "none";
+        els.gateScreen.style.display = "flex";
+        return;
+      }
+
+      els.gateScreen.style.display = "none";
+
+      if (!latestAuthUser) {
+        stopRealtimeListeners();
+        currentUser = null;
+        allAccounts = [];
+        els.appContainer.style.display = "none";
+        els.verifyScreen.style.display = "none";
+        els.authScreen.style.display = "flex";
+        return;
+      }
+
+      if (!latestAuthUser.emailVerified) {
+        stopRealtimeListeners();
+        currentUser = null;
+        els.appContainer.style.display = "none";
+        els.authScreen.style.display = "none";
+        els.verifyText.textContent = `تم إرسال رابط التفعيل إلى (${latestAuthUser.email}). افتح الرسالة واضغط على رابط التأكيد ثم اضغط «تحقق من التفعيل الآن».`;
+        els.verifyScreen.style.display = "flex";
+        return;
+      }
+
+      currentUser = latestAuthUser;
+      clearAuthError();
+      els.currentUserEmail.textContent = currentUser.displayName
+        ? `${currentUser.displayName} (${currentUser.email})`
+        : (currentUser.email || "");
+      els.authScreen.style.display = "none";
+      els.verifyScreen.style.display = "none";
+      els.appContainer.style.display = "block";
+      startRealtimeListeners();
+    }
+
+    els.gateForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const entered = els.gatePassInput.value;
+      if (entered !== GATE_PASSCODE) {
+        els.gateError.textContent = "كلمة السر غير صحيحة.";
+        els.gateError.style.display = "block";
+        return;
+      }
+      els.gateError.textContent = "";
+      els.gateError.style.display = "none";
+      els.gatePassInput.value = "";
+      gateUnlocked = true;
+      sessionStorage.setItem(GATE_UNLOCKED_KEY, "1");
+      syncScreens();
+    });
+
+    els.lockGateBtn.addEventListener("click", () => {
+      els.gearMenu.classList.remove("open");
+      gateUnlocked = false;
+      sessionStorage.removeItem(GATE_UNLOCKED_KEY);
+      syncScreens();
+    });
 
     function getTypedCounterAmount() {
       const raw = els.globalCounterInput.value.trim();
@@ -815,39 +904,6 @@
         enabled: d.enabled !== false,
         suspensionMessage: String(d.suspensionMessage || fallbackMsg)
       };
-    }
-
-    async function isStudentAccount(uid) {
-      if (!uid) return false;
-      try {
-        const snap = await getDoc(doc(db, STUDENTS_COLLECTION, uid));
-        return snap.exists();
-      } catch (_) {
-        return false;
-      }
-    }
-
-    async function verifyAdminAccess(user) {
-      if (!user?.uid) return { ok: false, reason: "غير مخوّل بالدخول." };
-      if (await isStudentAccount(user.uid)) {
-        return { ok: false, reason: "هذا الحساب مسجّل ضمن التلاميذ ولا يُسمح له بالدخول إلى تطبيق وديعة للحسابات." };
-      }
-      try {
-        const adminSnap = await getDoc(doc(db, ADMIN_COLLECTION, user.uid));
-        if (!adminSnap.exists()) {
-          return { ok: false, reason: "هذا الحساب غير معتمد في تطبيق وديعة للحسابات." };
-        }
-        const data = adminSnap.data() || {};
-        if (data.role !== "admin") {
-          return { ok: false, reason: "هذا الحساب لا يملك صلاحية الإدارة." };
-        }
-        if (data.source !== "wadiaa_connect" || data.app !== APP_SCOPE_ID) {
-          return { ok: false, reason: "هذا الحساب غير مخصّص للدخول في تطبيق وديعة للحسابات." };
-        }
-        return { ok: true };
-      } catch (err) {
-        return { ok: false, reason: `تعذر التحقق من صلاحية الحساب (${err?.code || "permission-denied"}).` };
-      }
     }
 
     function updateCounterUi() {
@@ -1443,27 +1499,10 @@
       els.signupSubmitBtn.disabled = true;
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, pass1);
-        if (await isStudentAccount(cred.user.uid)) {
-          await signOut(auth);
-          showAuthError("هذا الحساب مسجّل ضمن التلاميذ ولا يمكن استخدامه في تطبيق وديعة للحسابات.");
-          return;
-        }
         await updateProfile(cred.user, { displayName: fullName });
-        await setDoc(doc(db, ADMIN_COLLECTION, cred.user.uid), {
-          uid: cred.user.uid,
-          fullName,
-          email,
-          role: "admin",
-          source: "wadiaa_connect",
-          app: APP_SCOPE_ID,
-          createdAt: serverTimestamp()
-        }, { merge: true });
         await sendEmailVerification(cred.user);
-        showToast("تم إنشاء حساب الإدارة لتطبيق وديعة للحسابات وإرسال رابط التأكيد");
+        showToast("تم إنشاء الحساب وإرسال رابط التأكيد");
       } catch (err) {
-        if (auth.currentUser) {
-          try { await signOut(auth); } catch (_) {}
-        }
         showAuthError(mapAuthError(err));
       } finally {
         els.signupSubmitBtn.disabled = false;
@@ -1473,25 +1512,13 @@
     els.checkVerifiedBtn.addEventListener("click", async () => {
       if (!auth.currentUser) return;
       await auth.currentUser.reload();
+      latestAuthUser = auth.currentUser;
       if (!auth.currentUser.emailVerified) {
         showToast("البريد الإلكتروني غير مؤكد بعد، راجع صندوق الوارد أو الرسائل غير المرغوب فيها");
         return;
       }
-      const check = await verifyAdminAccess(auth.currentUser);
-      if (!check.ok) {
-        await signOut(auth);
-        showAuthError(check.reason);
-        return;
-      }
-      currentUser = auth.currentUser;
-      els.currentUserEmail.textContent = currentUser.displayName
-        ? `${currentUser.displayName} (${currentUser.email})`
-        : (currentUser.email || "");
-      els.authScreen.style.display = "none";
-      els.verifyScreen.style.display = "none";
-      els.appContainer.style.display = "block";
-      startRealtimeListeners();
-      showToast("تم تأكيد حساب الإدارة بنجاح");
+      syncScreens();
+      showToast("تم تأكيد الحساب بنجاح");
     });
 
     els.resendVerifyBtn.addEventListener("click", async () => {
@@ -1507,52 +1534,12 @@
     els.verifyLogoutBtn.addEventListener("click", () => { stopRealtimeListeners(); signOut(auth); });
     els.logoutBtn.addEventListener("click", () => { stopRealtimeListeners(); signOut(auth); });
 
-    onAuthStateChanged(auth, async (user) => {
-      const seq = ++authCheckSeq;
-      if (!user) {
-        stopRealtimeListeners();
-        currentUser = null;
-        allAccounts = [];
-        els.appContainer.style.display = "none";
-        els.verifyScreen.style.display = "none";
-        els.authScreen.style.display = "flex";
-        return;
-      }
-
-      const check = await verifyAdminAccess(user);
-      if (seq !== authCheckSeq) return;
-      if (!check.ok) {
-        stopRealtimeListeners();
-        currentUser = null;
-        allAccounts = [];
-        els.appContainer.style.display = "none";
-        els.verifyScreen.style.display = "none";
-        els.authScreen.style.display = "flex";
-        showAuthError(check.reason);
-        await signOut(auth);
-        return;
-      }
-
-      if (!user.emailVerified) {
-        stopRealtimeListeners();
-        currentUser = null;
-        els.appContainer.style.display = "none";
-        els.authScreen.style.display = "none";
-        els.verifyText.textContent = `تم إرسال رابط التفعيل إلى (${user.email}). افتح الرسالة واضغط على رابط التأكيد ثم اضغط «تحقق من التفعيل الآن».`;
-        els.verifyScreen.style.display = "flex";
-        return;
-      }
-
-      currentUser = user;
-      clearAuthError();
-      els.currentUserEmail.textContent = user.displayName
-        ? `${user.displayName} (${user.email})`
-        : (user.email || "");
-      els.authScreen.style.display = "none";
-      els.verifyScreen.style.display = "none";
-      els.appContainer.style.display = "block";
-      startRealtimeListeners();
+    onAuthStateChanged(auth, (user) => {
+      latestAuthUser = user || null;
+      syncScreens();
     });
+
+    syncScreens();
   </script>
 </body>
 </html>
