@@ -817,15 +817,24 @@
       try {
         const adminSnap = await getDoc(doc(db, ADMIN_COLLECTION, user.uid));
         if (!adminSnap.exists()) {
-          return { ok: false, reason: "هذا الحساب غير مسجّل في مجموعة admin لإدارة التطبيق." };
+          return {
+            ok: false,
+            reason: `الحساب (${user.uid}) غير موجود كوثيقة بمعرّف UID داخل مجموعة admin.`
+          };
         }
         const data = adminSnap.data() || {};
         if (data.role !== "admin") {
-          return { ok: false, reason: "صلاحية هذا الحساب لا تسمح بالدخول إلى لوحة الإدارة." };
+          return {
+            ok: false,
+            reason: `حقل role في وثيقة admin يجب أن يكون "admin" (القيمة الحالية: ${String(data.role || "غير موجود")}).`
+          };
         }
         return { ok: true };
-      } catch (_) {
-        return { ok: false, reason: "تعذر التحقق من صلاحية الإدارة في مجموعة admin." };
+      } catch (err) {
+        return {
+          ok: false,
+          reason: `تعذر قراءة مجموعة admin (${err?.code || "unknown"}): ${err?.message || ""}`
+        };
       }
     }
 
