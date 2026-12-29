@@ -21,7 +21,6 @@
     body { margin: 0; background: var(--bg); color: var(--text); }
     .container { max-width: 1060px; margin: 0 auto; padding: 14px; }
 
-    /* شاشة تسجيل الدخول وإنشاء الحساب وانتظار التأكيد */
     .auth-screen {
       min-height: 100vh;
       display: flex;
@@ -96,8 +95,12 @@
       font-size: 12px;
       font-weight: 700;
     }
+    .verify-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
 
-    /* التطبيق الرئيسي */
     .header {
       display: flex; flex-direction: column; gap: 10px;
       background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
@@ -270,11 +273,10 @@
 </head>
 <body>
 
-  <!-- واجهة تسجيل الدخول وإنشاء الحساب -->
   <div class="auth-screen" id="authScreen">
     <div class="auth-card">
       <h1>وديعة للحسابات</h1>
-      <p class="auth-subtitle">سجّل الدخول أو أنشئ حساباً جديداً للوصول إلى لوحة الإدارة</p>
+      <p class="auth-subtitle">سجّل الدخول أو أنشئ حساباً جديداً وأكّده عبر بريدك الإلكتروني</p>
 
       <div class="auth-tabs">
         <button class="auth-tab active" id="tabLoginBtn" type="button">تسجيل الدخول</button>
@@ -312,24 +314,26 @@
           تأكيد كلمة السر
           <input id="signupPass2" type="password" placeholder="أعد إدخال كلمة السر" autocomplete="new-password" minlength="6" required />
         </label>
-        <button type="submit" class="ok" id="signupSubmitBtn">إنشاء الحساب وإرسال طلب التأكيد</button>
+        <button type="submit" class="ok" id="signupSubmitBtn">إنشاء الحساب وإرسال رابط التأكيد</button>
       </form>
     </div>
   </div>
 
-  <!-- شاشة انتظر التأكيد (خاصة بحسابات تطبيق وديعة للحسابات فقط) -->
-  <div class="auth-screen" id="pendingScreen" style="display:none;">
+  <div class="auth-screen" id="verifyScreen" style="display:none;">
     <div class="auth-card" style="text-align:center;">
-      <span class="pending-badge" id="pendingBadge">بانتظار موافقة الإدارة</span>
-      <h1>انتظر التأكيد</h1>
-      <p class="auth-subtitle" id="pendingText">
-        تم إرسال طلب التأكيد إلى بريد الإدارة (wadiaawadiaa930@gmail.com). ستفتح لك الواجهة تلقائياً فور الموافقة.
+      <span class="pending-badge">بانتظار تأكيد البريد الإلكتروني</span>
+      <h1>أكّد حسابك عبر بريدك</h1>
+      <p class="auth-subtitle" id="verifyText">
+        تم إرسال رابط التفعيل إلى بريدك الإلكتروني. افتح الرسالة واضغط على رابط التأكيد ثم اضغط «تحقق من التفعيل الآن».
       </p>
-      <button id="pendingLogoutBtn" class="danger" type="button">تسجيل الخروج</button>
+      <div class="verify-actions">
+        <button id="checkVerifiedBtn" class="ok" type="button">تحقق من التفعيل الآن</button>
+        <button id="resendVerifyBtn" class="secondary" type="button">إعادة إرسال رابط التأكيد</button>
+        <button id="verifyLogoutBtn" class="danger" type="button">تسجيل الخروج</button>
+      </div>
     </div>
   </div>
 
-  <!-- واجهة التطبيق الرئيسية -->
   <div class="container" id="appContainer" style="display:none;">
     <div class="header">
       <div class="header-top-row">
@@ -438,7 +442,6 @@
     </div>
   </div>
 
-  <!-- نافذة جميع التلاميذ -->
   <div class="modal-backdrop" id="allStudentsModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
@@ -450,7 +453,6 @@
     </div>
   </div>
 
-  <!-- نافذة تفاصيل التلميذ -->
   <div class="modal-backdrop" id="studentDetailsModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
@@ -475,6 +477,8 @@
       onAuthStateChanged,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
+      sendEmailVerification,
+      updateProfile,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import {
@@ -510,16 +514,16 @@
     const deleteStudentAccountFn = httpsCallable(functions, "deleteStudentAccount");
 
     const APP_ADMINS_COLLECTION = "wadiaa_connect_admins";
-    const OWNER_APPROVAL_EMAIL = "wadiaawadiaa930@gmail.com";
     const COUNTER_STORAGE_KEY = "wadiaa_frozen_counter_dzd";
     const DAILY_RATE_DZD = 6;
 
     const els = {
       authScreen: document.getElementById("authScreen"),
-      pendingScreen: document.getElementById("pendingScreen"),
-      pendingBadge: document.getElementById("pendingBadge"),
-      pendingText: document.getElementById("pendingText"),
-      pendingLogoutBtn: document.getElementById("pendingLogoutBtn"),
+      verifyScreen: document.getElementById("verifyScreen"),
+      verifyText: document.getElementById("verifyText"),
+      checkVerifiedBtn: document.getElementById("checkVerifiedBtn"),
+      resendVerifyBtn: document.getElementById("resendVerifyBtn"),
+      verifyLogoutBtn: document.getElementById("verifyLogoutBtn"),
       appContainer: document.getElementById("appContainer"),
       tabLoginBtn: document.getElementById("tabLoginBtn"),
       tabSignupBtn: document.getElementById("tabSignupBtn"),
@@ -584,7 +588,6 @@
     let isBulkBusy = false;
     let unsubStudents = null;
     let unsubSettings = null;
-    let unsubAdminApproval = null;
 
     if (globalCounterValue > 0) {
       els.globalCounterInput.value = String(globalCounterValue);
@@ -868,10 +871,6 @@
       if (typeof unsubSettings === "function") { unsubSettings(); unsubSettings = null; }
     }
 
-    function stopApprovalListener() {
-      if (typeof unsubAdminApproval === "function") { unsubAdminApproval(); unsubAdminApproval = null; }
-    }
-
     function startRealtimeListeners() {
       stopRealtimeListeners();
       if (!currentUser) return;
@@ -982,7 +981,7 @@
         targets.forEach((acc) => {
           const ref = doc(db, "students", acc.key);
           if (enabled) {
-            const payload = {
+            batch.update(ref, {
               enabled: true,
               accountStatus: "active",
               subscriptionSuspended: false,
@@ -990,11 +989,10 @@
               counterRunning: true,
               dailyRate: mode === "all" ? rate : (Number(acc.dailyRate) || rate),
               activationDate: serverTimestamp()
-            };
-            batch.update(ref, payload);
+            });
           } else {
             const lastAmount = Number(acc.amountDzd) || 0;
-            const payload = {
+            batch.update(ref, {
               enabled: false,
               accountStatus: "suspended_annual_subscription",
               subscriptionSuspended: true,
@@ -1002,8 +1000,7 @@
               lastCounterDzd: lastAmount,
               suspensionMessage: buildExternalSuspensionMessage(lastAmount),
               suspendedAt: serverTimestamp()
-            };
-            batch.update(ref, payload);
+            });
           }
         });
 
@@ -1134,11 +1131,11 @@
     els.loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       clearAuthError();
-      const email = els.loginEmail.value.trim();
+      const email = els.loginEmail.value.trim().toLowerCase();
       const pass = els.loginPass.value;
       try {
         await signInWithEmailAndPassword(auth, email, pass);
-      } catch (err) {
+      } catch (_) {
         showAuthError("البريد الإلكتروني أو كلمة السر غير صحيحة.");
       }
     });
@@ -1147,7 +1144,7 @@
       e.preventDefault();
       clearAuthError();
       const fullName = els.signupFullName.value.trim();
-      const email = els.signupEmail.value.trim();
+      const email = els.signupEmail.value.trim().toLowerCase();
       const pass1 = els.signupPass1.value;
       const pass2 = els.signupPass2.value;
 
@@ -1156,33 +1153,57 @@
       if (pass1.length < 6) return showAuthError("يجب أن تتكون كلمة السر من 6 أحرف على الأقل.");
 
       try {
-        const isOwner = norm(email) === norm(OWNER_APPROVAL_EMAIL);
         const cred = await createUserWithEmailAndPassword(auth, email, pass1);
+        await updateProfile(cred.user, { displayName: fullName });
         await setDoc(doc(db, APP_ADMINS_COLLECTION, cred.user.uid), {
           uid: cred.user.uid,
           fullName,
           email,
           role: "admin",
-          approved: isOwner,
-          approvalStatus: isOwner ? "approved" : "pending",
-          approvalRecipient: OWNER_APPROVAL_EMAIL,
           source: "wadiaa_connect",
           createdAt: serverTimestamp()
-        });
-        showToast(isOwner ? "تم تفعيل حساب الإدارة" : "تم إرسال طلب التأكيد إلى بريد الإدارة");
+        }, { merge: true });
+        await sendEmailVerification(cred.user);
+        showToast("تم إرسال رابط التأكيد إلى بريدك الإلكتروني");
       } catch (err) {
         showAuthError(err.message);
       }
     });
 
-    els.pendingLogoutBtn.addEventListener("click", () => {
-      stopApprovalListener();
+    els.checkVerifiedBtn.addEventListener("click", async () => {
+      if (!auth.currentUser) return;
+      await auth.currentUser.reload();
+      if (auth.currentUser.emailVerified) {
+        currentUser = auth.currentUser;
+        els.currentUserEmail.textContent = currentUser.displayName
+          ? `${currentUser.displayName} (${currentUser.email})`
+          : (currentUser.email || "");
+        els.authScreen.style.display = "none";
+        els.verifyScreen.style.display = "none";
+        els.appContainer.style.display = "block";
+        startRealtimeListeners();
+        showToast("تم تأكيد البريد الإلكتروني بنجاح");
+      } else {
+        showToast("البريد الإلكتروني غير مؤكد بعد، راجع صندوق الوارد أو الرسائل غير المرغوب فيها");
+      }
+    });
+
+    els.resendVerifyBtn.addEventListener("click", async () => {
+      if (!auth.currentUser) return;
+      try {
+        await sendEmailVerification(auth.currentUser);
+        showToast("تمت إعادة إرسال رابط التأكيد إلى بريدك الإلكتروني");
+      } catch (err) {
+        showToast("تعذر إرسال الرابط: " + err.message);
+      }
+    });
+
+    els.verifyLogoutBtn.addEventListener("click", () => {
       stopRealtimeListeners();
       signOut(auth);
     });
 
     els.logoutBtn.addEventListener("click", () => {
-      stopApprovalListener();
       stopRealtimeListeners();
       signOut(auth);
     });
@@ -1193,60 +1214,35 @@
       showToast("المزامنة اللحظية مفعّلة تلقائياً");
     });
 
-    onAuthStateChanged(auth, (user) => {
-      stopApprovalListener();
-
+    onAuthStateChanged(auth, async (user) => {
       if (!user) {
         stopRealtimeListeners();
         currentUser = null;
         allAccounts = [];
         els.appContainer.style.display = "none";
-        els.pendingScreen.style.display = "none";
+        els.verifyScreen.style.display = "none";
         els.authScreen.style.display = "flex";
         return;
       }
 
-      unsubAdminApproval = onSnapshot(doc(db, APP_ADMINS_COLLECTION, user.uid), (adminDoc) => {
-        if (!adminDoc.exists()) {
-          stopRealtimeListeners();
-          els.appContainer.style.display = "none";
-          els.authScreen.style.display = "none";
-          els.pendingBadge.textContent = "بانتظار تسجيل الطلب";
-          els.pendingText.textContent = "جاري تجهيز طلب التأكيد وإرساله إلى بريد الإدارة. يرجى الانتظار.";
-          els.pendingScreen.style.display = "flex";
-          return;
-        }
-
-        const adminData = adminDoc.data() || {};
-        if (adminData.approvalStatus === "rejected") {
-          stopRealtimeListeners();
-          els.appContainer.style.display = "none";
-          els.authScreen.style.display = "none";
-          els.pendingBadge.textContent = "مرفوض";
-          els.pendingText.textContent = "تم رفض طلب إنشاء هذا الحساب من طرف الإدارة.";
-          els.pendingScreen.style.display = "flex";
-          return;
-        }
-
-        if (adminData.approved !== true) {
-          stopRealtimeListeners();
-          els.appContainer.style.display = "none";
-          els.authScreen.style.display = "none";
-          els.pendingBadge.textContent = "بانتظار موافقة الإدارة";
-          els.pendingText.textContent = `تم إرسال طلب التأكيد إلى ${OWNER_APPROVAL_EMAIL}. ستفتح لك الواجهة تلقائياً فور التفعيل.`;
-          els.pendingScreen.style.display = "flex";
-          return;
-        }
-
-        currentUser = user;
-        els.currentUserEmail.textContent = adminData.fullName ? `${adminData.fullName} (${user.email})` : (user.email || "");
+      if (!user.emailVerified) {
+        stopRealtimeListeners();
+        currentUser = null;
+        els.appContainer.style.display = "none";
         els.authScreen.style.display = "none";
-        els.pendingScreen.style.display = "none";
-        els.appContainer.style.display = "block";
-        startRealtimeListeners();
-      }, (err) => {
-        showAuthError("تعذر التحقق من صلاحيات الحساب: " + err.message);
-      });
+        els.verifyText.textContent = `تم إرسال رابط التفعيل إلى (${user.email}). افتح الرسالة واضغط على رابط التأكيد ثم اضغط «تحقق من التفعيل الآن».`;
+        els.verifyScreen.style.display = "flex";
+        return;
+      }
+
+      currentUser = user;
+      els.currentUserEmail.textContent = user.displayName
+        ? `${user.displayName} (${user.email})`
+        : (user.email || "");
+      els.authScreen.style.display = "none";
+      els.verifyScreen.style.display = "none";
+      els.appContainer.style.display = "block";
+      startRealtimeListeners();
     });
   </script>
 </body>
