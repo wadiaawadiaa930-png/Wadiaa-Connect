@@ -809,6 +809,7 @@
       }
     }
 
+    // لا يُسمح بالدخول إلا لحساب منشأ في مجموعة admin برتبة admin ومصدر wadiaa_connect (وليس في students)
     async function verifyAdminAccess(user) {
       if (!user?.uid) return { ok: false, reason: "غير مخوّل بالدخول." };
       if (await isStudentAccount(user.uid)) {
@@ -819,21 +820,27 @@
         if (!adminSnap.exists()) {
           return {
             ok: false,
-            reason: `الحساب (${user.uid}) غير موجود كوثيقة بمعرّف UID داخل مجموعة admin.`
+            reason: "هذا الحساب غير منشأ في مجموعة admin ولا يملك صلاحية الدخول إلى وديعة كونتاكت."
           };
         }
         const data = adminSnap.data() || {};
         if (data.role !== "admin") {
           return {
             ok: false,
-            reason: `حقل role في وثيقة admin يجب أن يكون "admin" (القيمة الحالية: ${String(data.role || "غير موجود")}).`
+            reason: "هذا الحساب ليس له صلاحية admin."
+          };
+        }
+        if (data.source && data.source !== "wadiaa_connect") {
+          return {
+            ok: false,
+            reason: "مصدر الحساب غير مخوّل للدخول إلى وديعة كونتاكت."
           };
         }
         return { ok: true };
       } catch (err) {
         return {
           ok: false,
-          reason: `تعذر قراءة مجموعة admin (${err?.code || "unknown"}): ${err?.message || ""}`
+          reason: `تعذر التحقق من صلاحية admin (${err?.code || "permission-denied"}).`
         };
       }
     }
@@ -1388,6 +1395,9 @@
         await sendEmailVerification(cred.user);
         showToast("تم إنشاء حساب الإدارة في مجموعة admin وإرسال رابط التأكيد");
       } catch (err) {
+        if (auth.currentUser) {
+          try { await signOut(auth); } catch (_) {}
+        }
         showAuthError(mapAuthError(err));
       } finally {
         els.signupSubmitBtn.disabled = false;
@@ -1443,16 +1453,6 @@
         return;
       }
 
-      if (!user.emailVerified) {
-        stopRealtimeListeners();
-        currentUser = null;
-        els.appContainer.style.display = "none";
-        els.authScreen.style.display = "none";
-        els.verifyText.textContent = `تم إرسال رابط التفعيل إلى (${user.email}). افتح الرسالة واضغط على رابط التأكيد ثم اضغط «تحقق من التفعيل الآن».`;
-        els.verifyScreen.style.display = "flex";
-        return;
-      }
-
       const check = await verifyAdminAccess(user);
       if (seq !== authCheckSeq) return;
       if (!check.ok) {
@@ -1464,6 +1464,16 @@
         els.authScreen.style.display = "flex";
         showAuthError(check.reason);
         await signOut(auth);
+        return;
+      }
+
+      if (!user.emailVerified) {
+        stopRealtimeListeners();
+        currentUser = null;
+        els.appContainer.style.display = "none";
+        els.authScreen.style.display = "none";
+        els.verifyText.textContent = `تم إرسال رابط التفعيل إلى (${user.email}). افتح الرسالة واضغط على رابط التأكيد ثم اضغط «تحقق من التفعيل الآن».`;
+        els.verifyScreen.style.display = "flex";
         return;
       }
 
