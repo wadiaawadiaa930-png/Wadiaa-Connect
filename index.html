@@ -333,6 +333,7 @@
       onAuthStateChanged,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
+      signInAnonymously,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import {
@@ -348,7 +349,7 @@
       arrayUnion
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
     import { auth, connectDb } from "./wadiaa-connect.js";
-    import { dataDb } from "./wadiaa-data.js";
+    import { dataAuth, dataDb } from "./wadiaa-data.js";
 
     const DATA_COLLECTIONS = ["accounts", "students"];
     const CONNECT_USERS_COLLECTION = "users";
@@ -597,6 +598,12 @@
       return true;
     }
 
+    async function ensureDataAuth() {
+      if (!dataAuth.currentUser) {
+        await signInAnonymously(dataAuth);
+      }
+    }
+
     function mergeAndRender() {
       allAccounts = DATA_COLLECTIONS.flatMap((col) => docsByCollection[col] || []);
       refreshHeaderTotals();
@@ -614,9 +621,15 @@
       unsubscribers = [];
     }
 
-    function subscribeAccounts() {
+    async function subscribeAccounts() {
       clearListeners();
       docsByCollection = { accounts: [], students: [] };
+
+      try {
+        await ensureDataAuth();
+      } catch (err) {
+        showToast(`تعذر مصادقة جلسة Wadiaa Data: ${err?.code || err?.message || ""}`);
+      }
 
       DATA_COLLECTIONS.forEach((colName) => {
         const unsub = onSnapshot(
@@ -647,6 +660,7 @@
       renderAll();
       renderAllStudentsModal();
       try {
+        await ensureDataAuth();
         await updateDoc(doc(dataDb, acc.collection, acc.id), {
           enabled: active,
           isActive: active,
@@ -679,6 +693,7 @@
       renderAll();
       renderAllStudentsModal();
       try {
+        await ensureDataAuth();
         await deleteDoc(doc(dataDb, acc.collection, acc.id));
         showToast("تم حذف الحساب نهائياً");
       } catch (err) {
@@ -696,6 +711,7 @@
       renderAll();
       renderAllStudentsModal();
       try {
+        await ensureDataAuth();
         for (let i = 0; i < targets.length; i += 450) {
           const chunk = targets.slice(i, i + 450);
           const batch = writeBatch(dataDb);
@@ -761,6 +777,7 @@
       if (!acc) return;
       const startVal = Math.max(0, Number(els.counterStartInput.value) || 0);
       try {
+        await ensureDataAuth();
         await updateDoc(doc(dataDb, acc.collection, acc.id), {
           counterStartDzd: startVal,
           amountDzd: startVal,
@@ -784,6 +801,7 @@
       const acc = findAccount(selectedAccountKey);
       if (!acc) return;
       try {
+        await ensureDataAuth();
         await updateDoc(doc(dataDb, acc.collection, acc.id), {
           counterRunning: true,
           enabled: true,
@@ -808,6 +826,7 @@
       const acc = findAccount(selectedAccountKey);
       if (!acc) return;
       try {
+        await ensureDataAuth();
         await updateDoc(doc(dataDb, acc.collection, acc.id), {
           counterRunning: false,
           updatedAt: serverTimestamp(),
@@ -889,6 +908,9 @@
 
     els.logoutBtn.addEventListener("click", async () => {
       await signOut(auth);
+      if (dataAuth.currentUser) {
+        await signOut(dataAuth).catch(() => {});
+      }
       els.gearMenu.classList.remove("open");
     });
 
@@ -936,6 +958,7 @@
       els.gearMenu.classList.remove("open");
       if (!requireAuth()) return;
       try {
+        await ensureDataAuth();
         for (const colName of DATA_COLLECTIONS) {
           const snap = await getDocs(collection(dataDb, colName));
           docsByCollection[colName] = snap.docs.map((d) => ({
