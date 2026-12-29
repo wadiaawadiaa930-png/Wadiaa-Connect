@@ -1,16 +1,16 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const dataConfig = {
-  apiKey: "AIzaSyC7no9G8E9uhrmeRTc7_iI5MlV6dq16gBI",
+  apiKey: "ضع_apiKey_الخاص_ب_wadiaa_e1cfb",
   authDomain: "wadiaa-e1cfb.firebaseapp.com",
   projectId: "wadiaa-e1cfb",
-  storageBucket: "wadiaa-e1cfb.firebasestorage.app",
-  messagingSenderId: "720622985678",
-  appId: "1:720622985678:web:d0e43c77a951068d9a4b9f",
-  measurementId: "G-8KH30YTMGS"
+  storageBucket: "ضع_storageBucket_الخاص_ب_wadiaa_e1cfb",
+  messagingSenderId: "ضع_messagingSenderId_الخاص_ب_wadiaa_e1cfb",
+  appId: "ضع_appId_الخاص_ب_wadiaa_e1cfb"
 };
 
-const dataApp = initializeApp(dataConfig, "wadiaaData");
-
+export const dataApp = initializeApp(dataConfig, "wadiaaData");
+export const dataAuth = getAuth(dataApp);
 export const dataDb = getFirestore(dataApp);
