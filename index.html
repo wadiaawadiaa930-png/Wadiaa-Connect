@@ -352,7 +352,7 @@
       arrayUnion
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-    // 1) Wadiaa Connect (المصادقة وتسجيل الحسابات المنشأة)
+    // 1) Wadiaa Connect: المصادقة وتسجيل الحسابات المنشأة في وديعة للحسابات
     const connectConfig = {
       apiKey: "AIzaSyB9x_nADSCbk3DUkuPL5uVjukPvqTq4axw",
       authDomain: "wadiaa-connect.firebaseapp.com",
@@ -363,7 +363,7 @@
       measurementId: "G-7XN2537SPQ"
     };
 
-    // 2) Wadiaa Data (إدارة الحسابات والعدادات)
+    // 2) Wadiaa Data: حفظ وإدارة كل الحسابات، معلومات الأهالي، التلاميذ، والعدادات
     const dataConfig = {
       apiKey: "AIzaSyC7no9G8E9uhrmeRTc7_iI5MlV6dq16gBI",
       authDomain: "wadiaa-e1cfb.firebaseapp.com",
@@ -597,6 +597,7 @@
       els.detailsStudentName.textContent = acc.name || acc.email || acc.key;
       els.counterStartInput.value = String(Number(acc.counterStartDzd ?? acc.amountDzd ?? 0));
       els.detailsGrid.innerHTML = `
+        <div class="detail-item"><span>البريد الإلكتروني</span><strong>${escapeHtml(acc.email || "—")}</strong></div>
         <div class="detail-item"><span>الرصيد / العداد الحالي</span><strong>${escapeHtml(formatMoney(acc.amountDzd))}</strong></div>
         <div class="detail-item"><span>رقم بداية العداد</span><strong>${escapeHtml(formatMoney(acc.counterStartDzd ?? 0))}</strong></div>
         <div class="detail-item"><span>حالة العداد</span><strong>${isCounterRunning(acc) ? "يعمل" : "متوقف"}</strong></div>
