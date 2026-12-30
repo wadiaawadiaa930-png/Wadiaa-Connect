@@ -115,6 +115,7 @@
       padding: 10px; display: flex; flex-direction: column; gap: 8px;
     }
     .gear-section label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+    .gear-hint { font-size: 11px; color: #93c5fd; line-height: 1.5; }
     .gear-row-inline { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .gear-countdown {
       font-size: 12px; color: #93c5fd; background: rgba(37, 99, 235, 0.14);
@@ -355,10 +356,11 @@
 
               <div class="gear-section">
                 <label>
-                  حفظ العداد (يبدأ منه الجميع والجُدد)
+                  العداد (يُحفظ ويُعمم تلقائياً عند الكتابة)
                   <input id="globalCounterInput" type="number" min="0" step="1" placeholder="قيمة العداد..." />
                 </label>
-                <button id="applyGlobalCounterBtn" class="ok" type="button">حفظ العداد</button>
+                <div class="gear-hint">بمجرد كتابة الرقم وتثبيته يتعمم تلقائياً على جميع الحسابات ويبدأ منه العد.</div>
+                <button id="applyGlobalCounterBtn" class="ok" type="button">تأكيد وتعميم العداد</button>
               </div>
 
               <div class="gear-section">
@@ -540,13 +542,14 @@
     const db = getFirestore(app);
     const functions = getFunctions(app, "europe-west1");
     const deleteStudentAccountFn = httpsCallable(functions, "deleteStudentAccount");
+    const deleteStudentAccountPermanentFn = httpsCallable(functions, "deleteStudentAccountPermanent");
 
     const GATE_PASSCODE = "Wadiaa..002231";
     const GATE_UNLOCKED_KEY = "wadiaa_gate_unlocked_v1";
     const STUDENTS_COLLECTION = "students";
     const COUNTER_STORAGE_KEY = "wadiaa_frozen_counter_dzd";
     const COUNTER_STOPPED_AT_KEY = "wadiaa_counter_stopped_at_ms";
-    const DAILY_RATE_DZD = 6;
+    const DAILY_RATE_DZD = 5;
     const BATCH_LIMIT = 450;
 
     const els = {
@@ -625,7 +628,7 @@
     let latestAuthUser = null;
     let currentUser = null;
     let allAccounts = [];
-    let globalCounterValue = Number(localStorage.getItem(COUNTER_STORAGE_KEY)) || 0;
+    let globalCounterValue = Number(localStorage.getItem(COUNTER_STORAGE_KEY)) || DAILY_RATE_DZD;
     let counterStoppedAtMs = Number(localStorage.getItem(COUNTER_STOPPED_AT_KEY)) || null;
     let externalSuspensionTemplate = "";
     let counterRunning = true;
@@ -634,10 +637,10 @@
     let unsubStudents = null;
     let unsubSettings = null;
     let countdownTimer = null;
+    let counterAutoSyncTimer = null;
+    let lastAutoSyncedCounter = null;
 
-    if (globalCounterValue > 0) {
-      els.globalCounterInput.value = String(globalCounterValue);
-    }
+    els.globalCounterInput.value = String(globalCounterValue);
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
 
@@ -713,19 +716,19 @@
       const raw = els.globalCounterInput.value.trim();
       if (raw === "") return null;
       const typed = Number(raw);
-      return !Number.isNaN(typed) && typed >= 0 ? typed : null;
+      return Number.isFinite(typed) && typed >= 0 ? Math.round(typed) : null;
     }
 
     function resolveStartAmountForAccount(acc, overrideAmount = null) {
-      if (overrideAmount !== null && !Number.isNaN(overrideAmount) && overrideAmount >= 0) {
-        return overrideAmount;
+      if (overrideAmount !== null && Number.isFinite(overrideAmount) && overrideAmount >= 0) {
+        return Math.round(overrideAmount);
       }
-      if (globalCounterValue > 0) return globalCounterValue;
       const typed = getTypedCounterAmount();
       if (typed !== null) return typed;
+      if (Number.isFinite(globalCounterValue) && globalCounterValue >= 0) return Math.round(globalCounterValue);
       if (acc) {
         const current = Number(acc.counterBaseDzd ?? acc.amountDzd ?? acc.lastCounterDzd);
-        if (!Number.isNaN(current) && current > 0) return current;
+        if (Number.isFinite(current) && current >= 0) return Math.round(current);
       }
       return DAILY_RATE_DZD;
     }
@@ -881,7 +884,7 @@
       const isRunning = counterRunning && d.counterRunning !== false;
       const baseAmount = Number(d.counterBaseDzd ?? d.lastCounterDzd ?? d.amountDzd) || 0;
       const storedAmount = Number(d.amountDzd ?? d.lastCounterDzd ?? baseAmount) || 0;
-      const rate = Number(d.dailyRate) || (globalCounterValue > 0 ? globalCounterValue : DAILY_RATE_DZD);
+      const rate = Number(d.dailyRate) || globalCounterValue || DAILY_RATE_DZD;
       const amount = (!active || !isRunning) ? (Number(d.lastCounterDzd ?? storedAmount) || 0) : storedAmount;
       const fallbackMsg = !active ? buildExternalSuspensionMessage(amount) : "";
       return {
@@ -931,7 +934,7 @@
     function getSchoolPinLabel(acc) {
       const s = String(acc.schoolNum ?? "").trim();
       const p = String(acc.pin ?? acc.teacherPin ?? "").trim();
-      const st = String(acc.studentNum ?? "").trim();
+      const st = String(acc.studentNum ?? acc.studentNumber ?? "").trim();
       const parts = [s && `مدرسة ${s}`, p && `PIN ${p}`, st && `رقم ${st}`].filter(Boolean);
       return parts.length ? parts.join(" • ") : "—";
     }
@@ -959,7 +962,7 @@
         if (f.nameQ && !norm(acc.name).includes(f.nameQ)) return false;
         if (!matchField(acc.schoolNum, f.schoolQ)) return false;
         if (!matchField(acc.pin ?? acc.teacherPin, f.pinQ)) return false;
-        if (!matchField(acc.studentNum, f.studentQ)) return false;
+        if (!matchField(acc.studentNum ?? acc.studentNumber, f.studentQ)) return false;
         return true;
       });
     }
@@ -1004,11 +1007,12 @@
       els.studentDetailsModal.classList.add("open");
     }
 
-    function renderAccountCard(acc) {
+    function renderAccountCard(acc, options = {}) {
+      const hideSuspensionMsg = Boolean(options.hideSuspensionMsg);
       const active = isAccountActive(acc);
       const disabled = busyId === acc.key || isBulkBusy ? "disabled" : "";
       const dateChipClass = acc.renewalCount > 0 && acc.renewalDate ? "date-chip renew" : "date-chip";
-      const msgHtml = !active
+      const msgHtml = (!active && !hideSuspensionMsg)
         ? `<div class="account-msg">${escapeHtml(acc.suspensionMessage || buildExternalSuspensionMessage(acc.amountDzd))}</div>`
         : "";
       return `
@@ -1043,7 +1047,7 @@
       updateScopeCounts(f, filtered);
       els.listWrap.classList.add("visible");
       els.studentsList.innerHTML = filtered.length
-        ? filtered.map((acc) => renderAccountCard(acc)).join("")
+        ? filtered.map((acc) => renderAccountCard(acc, { hideSuspensionMsg: true })).join("")
         : `<div class="account-card"><div>لا توجد نتائج مطابقة.</div></div>`;
     }
 
@@ -1051,11 +1055,11 @@
       const q = norm(els.modalFilterInput.value);
       const list = allAccounts.filter((acc) => {
         if (!q) return true;
-        return [acc.name, acc.schoolNum, acc.pin ?? acc.teacherPin, acc.studentNum].some((v) => norm(v).includes(q));
+        return [acc.name, acc.schoolNum, acc.pin ?? acc.teacherPin, acc.studentNum ?? acc.studentNumber].some((v) => norm(v).includes(q));
       });
       els.modalAllCount.textContent = String(list.length);
       els.allStudentsModalList.innerHTML = list.length
-        ? list.map((acc) => renderAccountCard(acc)).join("")
+        ? list.map((acc) => renderAccountCard(acc, { hideSuspensionMsg: false })).join("")
         : `<div class="account-card"><div>لا يوجد تلاميذ مسجلون.</div></div>`;
     }
 
@@ -1085,7 +1089,8 @@
         const sData = settingsSnap.data() || {};
         const savedCounter = sData.counterStartAmount ?? sData.dailyRate;
         if (savedCounter !== undefined) {
-          globalCounterValue = Number(savedCounter) || 0;
+          globalCounterValue = Math.max(0, Math.round(Number(savedCounter) || 0));
+          lastAutoSyncedCounter = globalCounterValue;
           localStorage.setItem(COUNTER_STORAGE_KEY, String(globalCounterValue));
           if (document.activeElement !== els.globalCounterInput) {
             els.globalCounterInput.value = String(globalCounterValue);
@@ -1112,9 +1117,29 @@
       return [...prev, entry];
     }
 
+    async function deleteStudentPermanent(id, target) {
+      const payload = {
+        studentDocId: id,
+        studentUid: target?.uid || id,
+        email: target?.email || ""
+      };
+      let authDeleted = false;
+      try {
+        const res = await deleteStudentAccountFn(payload);
+        authDeleted = Boolean(res?.data?.authDeleted || res?.data?.ok);
+      } catch (_) {
+        try {
+          const res2 = await deleteStudentAccountPermanentFn(payload);
+          authDeleted = Boolean(res2?.data?.authDeleted || res2?.data?.ok);
+        } catch (_) {}
+      }
+      await deleteDoc(doc(db, STUDENTS_COLLECTION, id));
+      return authDeleted;
+    }
+
     async function runSingleAction(action, id, containerEl) {
       if (!currentUser) return;
-      if (action === "delete" && !confirm("هل أنت متأكد من الحذف النهائي لهذا الحساب من قاعدة البيانات و Authentication؟")) return;
+      if (action === "delete" && !confirm("هل أنت متأكد من الحذف النهائي لهذا الحساب من Firestore و Authentication؟")) return;
       busyId = id;
       renderAll();
       renderAllStudentsModal();
@@ -1124,20 +1149,19 @@
         const nowIso = new Date().toISOString();
 
         if (action === "activate") {
-          const inp = containerEl?.querySelector(`input[data-amount-key="${CSS.escape(id)}"]`);
-          const typedVal = inp ? Number(inp.value) : NaN;
-          const startAmount = !Number.isNaN(typedVal) && typedVal >= 0
-            ? typedVal
-            : resolveStartAmountForAccount(target);
+          const startAmount = resolveStartAmountForAccount(target, globalCounterValue);
           await updateDoc(ref, {
             enabled: true,
             accountStatus: "active",
             subscriptionSuspended: false,
             suspensionMessage: "",
-            counterRunning: counterRunning,
+            counterRunning: true,
+            dailyRate: startAmount,
+            segmentDailyRate: startAmount,
             amountDzd: startAmount,
             lastCounterDzd: startAmount,
             counterBaseDzd: startAmount,
+            carryoverBalanceDzd: startAmount,
             counterSegmentStart: serverTimestamp(),
             activationDate: serverTimestamp(),
             renewalDate: serverTimestamp(),
@@ -1149,12 +1173,14 @@
               amountDzd: startAmount
             })
           });
-          showToast(`تم تجديد الحساب من اليوم الأول (${formatMoney(startAmount)})`);
+          counterRunning = true;
+          updateCounterUi();
+          showToast(`تم تشغيل الحساب من اليوم الأول (${formatMoney(startAmount)})`);
         } else if (action === "suspend") {
           const inp = containerEl?.querySelector(`input[data-amount-key="${CSS.escape(id)}"]`);
           const typedVal = inp ? Number(inp.value) : NaN;
-          const lastAmount = !Number.isNaN(typedVal) && typedVal >= 0
-            ? typedVal
+          const lastAmount = Number.isFinite(typedVal) && typedVal >= 0
+            ? Math.round(typedVal)
             : (Number(target?.amountDzd) || 0);
           const msg = buildExternalSuspensionMessage(lastAmount);
           await updateDoc(ref, {
@@ -1173,26 +1199,17 @@
               amountDzd: lastAmount
             })
           });
-          showToast(`تم إيقاف الحساب وإظهار الرسالة للأهالي (${formatMoney(lastAmount)})`);
+          showToast(`تم إيقاف الحساب وإظهار آخر مبلغ للأهالي (${formatMoney(lastAmount)})`);
         } else if (action === "delete") {
-          try {
-            const res = await deleteStudentAccountFn({
-              studentDocId: id,
-              studentUid: target?.uid || "",
-              email: target?.email || ""
-            });
-            showToast(res.data?.authDeleted
-              ? "تم حذف الحساب من Firestore و Authentication"
-              : "تم حذف سجل Firestore");
-          } catch (_) {
-            await deleteDoc(ref);
-            showToast("تم حذف سجل التلميذ من Firestore");
-          }
+          const authDeleted = await deleteStudentPermanent(id, target);
           allAccounts = allAccounts.filter((a) => a.key !== id);
           refreshHeaderTotals();
           updateGlobalBadge();
           renderAll();
           renderAllStudentsModal();
+          showToast(authDeleted
+            ? "تم حذف الحساب نهائياً من Firestore و Authentication"
+            : "تم حذف سجل Firestore (تأكد من نشر دالة الحذف السحابية لحذف Auth)");
         }
       } catch (err) {
         showToast("خطأ: " + (err.message || err.code || err));
@@ -1219,7 +1236,7 @@
         targets.forEach((acc) => {
           const ref = doc(db, STUDENTS_COLLECTION, acc.key);
           if (enabled) {
-            const startAmount = resolveStartAmountForAccount(acc);
+            const startAmount = resolveStartAmountForAccount(acc, globalCounterValue);
             ops.push({
               type: "update",
               ref,
@@ -1228,10 +1245,13 @@
                 accountStatus: "active",
                 subscriptionSuspended: false,
                 suspensionMessage: "",
-                counterRunning: counterRunning,
+                counterRunning: true,
+                dailyRate: startAmount,
+                segmentDailyRate: startAmount,
                 amountDzd: startAmount,
                 lastCounterDzd: startAmount,
                 counterBaseDzd: startAmount,
+                carryoverBalanceDzd: startAmount,
                 counterSegmentStart: serverTimestamp(),
                 activationDate: serverTimestamp(),
                 renewalDate: serverTimestamp(),
@@ -1270,7 +1290,13 @@
         });
 
         await commitBatches(ops);
-        showToast(enabled ? `تم تجديد ${targets.length} حساب من اليوم الأول` : `تم إيقاف ${targets.length} حساب وإظهار الرسائل للأهالي`);
+        if (enabled) {
+          counterRunning = true;
+          updateCounterUi();
+          showToast(`تم تفعيل ${targets.length} حساب وبدء العد من اليوم الأول (${formatMoney(globalCounterValue)})`);
+        } else {
+          showToast(`تم إيقاف ${targets.length} حساب وإظهار آخر مبلغ للأهالي`);
+        }
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
@@ -1278,11 +1304,12 @@
       }
     }
 
-    els.applyGlobalCounterBtn.addEventListener("click", async () => {
-      if (!currentUser) return;
-      const startCounter = Number(els.globalCounterInput.value);
-      if (Number.isNaN(startCounter) || startCounter < 0) return showToast("أدخل قيمة صحيحة للعداد");
-      if (!confirm(`حفظ العداد (${formatMoney(startCounter)}) وتطبيقه على جميع الحسابات الحالية والجديدة؟`)) return;
+    async function persistAndPropagateCounter(startCounter, showConfirmationToast = false) {
+      if (!currentUser || isBulkBusy) return;
+      const safeAmount = Math.max(0, Math.round(Number(startCounter)));
+      if (!Number.isFinite(safeAmount)) return;
+      if (!showConfirmationToast && lastAutoSyncedCounter === safeAmount) return;
+
       isBulkBusy = true;
       try {
         const nowIso = new Date().toISOString();
@@ -1291,8 +1318,8 @@
             type: "set",
             ref: doc(db, "settings", "global"),
             data: {
-              counterStartAmount: startCounter,
-              dailyRate: startCounter,
+              counterStartAmount: safeAmount,
+              dailyRate: safeAmount,
               counterResetAt: serverTimestamp(),
               updatedAt: serverTimestamp()
             },
@@ -1302,10 +1329,12 @@
         allAccounts.forEach((acc) => {
           const active = isAccountActive(acc);
           const payload = {
-            dailyRate: startCounter,
-            amountDzd: startCounter,
-            lastCounterDzd: startCounter,
-            counterBaseDzd: startCounter,
+            dailyRate: safeAmount,
+            segmentDailyRate: safeAmount,
+            amountDzd: safeAmount,
+            lastCounterDzd: safeAmount,
+            counterBaseDzd: safeAmount,
+            carryoverBalanceDzd: safeAmount,
             counterSegmentStart: serverTimestamp(),
             counterResetAt: serverTimestamp(),
             lastModified: serverTimestamp(),
@@ -1313,22 +1342,47 @@
               type: "counter-save",
               from: nowIso,
               to: nowIso,
-              amountDzd: startCounter
+              amountDzd: safeAmount
             })
           };
-          if (!active) payload.suspensionMessage = buildExternalSuspensionMessage(startCounter);
+          if (!active) payload.suspensionMessage = buildExternalSuspensionMessage(safeAmount);
           ops.push({ type: "update", ref: doc(db, STUDENTS_COLLECTION, acc.key), data: payload });
         });
         await commitBatches(ops);
-        globalCounterValue = startCounter;
-        localStorage.setItem(COUNTER_STORAGE_KEY, String(startCounter));
-        els.gearMenu.classList.remove("open");
-        showToast(`تم حفظ العداد وتطبيقه على جميع الحسابات (${allAccounts.length})`);
+        globalCounterValue = safeAmount;
+        lastAutoSyncedCounter = safeAmount;
+        localStorage.setItem(COUNTER_STORAGE_KEY, String(safeAmount));
+        if (showConfirmationToast) {
+          els.gearMenu.classList.remove("open");
+          showToast(`تم حفظ وتعميم العداد على جميع الحسابات (${formatMoney(safeAmount)})`);
+        }
       } catch (err) {
-        showToast("خطأ: " + err.message);
+        showToast("خطأ في تعميم العداد: " + err.message);
       } finally {
         isBulkBusy = false;
       }
+    }
+
+    function scheduleAutoCounterPropagate() {
+      const typed = getTypedCounterAmount();
+      if (typed === null) return;
+      clearTimeout(counterAutoSyncTimer);
+      counterAutoSyncTimer = setTimeout(() => {
+        persistAndPropagateCounter(typed, false);
+      }, 450);
+    }
+
+    els.globalCounterInput.addEventListener("input", scheduleAutoCounterPropagate);
+    els.globalCounterInput.addEventListener("change", () => {
+      const typed = getTypedCounterAmount();
+      if (typed !== null) persistAndPropagateCounter(typed, false);
+    });
+
+    els.applyGlobalCounterBtn.addEventListener("click", async () => {
+      if (!currentUser) return;
+      const typed = getTypedCounterAmount();
+      if (typed === null) return showToast("أدخل قيمة صحيحة للعداد");
+      await persistAndPropagateCounter(typed, true);
     });
 
     els.toggleCounterBtn.addEventListener("click", async () => {
@@ -1356,11 +1410,14 @@
             payload.amountDzd = currentAmount;
             payload.lastCounterDzd = currentAmount;
             payload.counterBaseDzd = currentAmount;
+            payload.carryoverBalanceDzd = currentAmount;
             payload.counterSegmentStart = serverTimestamp();
             payload.counterStoppedAt = null;
           } else {
             payload.lastCounterDzd = currentAmount;
             payload.amountDzd = currentAmount;
+            payload.counterBaseDzd = currentAmount;
+            payload.carryoverBalanceDzd = currentAmount;
             payload.counterStoppedAt = serverTimestamp();
           }
           ops.push({ type: "update", ref: doc(db, STUDENTS_COLLECTION, acc.key), data: payload });
@@ -1376,7 +1433,7 @@
           localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
         }
         updateCounterUi();
-        showToast(nextRunning ? "تم تشغيل العداد من الرقم المتوقف عليه" : "تم إيقاف العداد وتجميد أرصدة اليوم");
+        showToast(nextRunning ? "تم تشغيل العداد واستئناف العد من المبلغ المتوقف عنده" : "تم إيقاف العداد وتجميد أرصدة جميع الحسابات");
       } catch (err) {
         showToast("خطأ: " + err.message);
       } finally {
