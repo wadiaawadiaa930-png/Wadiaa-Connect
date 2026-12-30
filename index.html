@@ -201,6 +201,10 @@
     .account-card:hover { background: rgba(30, 41, 59, 0.55); }
     .account-card:last-child { border-bottom: none; }
     .account-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .email-tag {
+      background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #e2e8f0; padding: 2px 9px; border-radius: 8px; font-size: 12px; direction: ltr;
+    }
     .account-msg {
       font-size: 12px; color: #fca5a5; background: rgba(220, 38, 38, 0.14);
       border: 1px solid rgba(248, 113, 113, 0.35); border-radius: 8px; padding: 8px 12px;
@@ -499,7 +503,7 @@
         <h2>جميع التلاميذ المسجلين (<span id="modalAllCount">0</span>)</h2>
         <button id="closeAllStudentsModalBtn" class="secondary" type="button">إغلاق</button>
       </div>
-      <input id="modalFilterInput" type="text" placeholder="تصفية بالاسم أو المدرسة أو PIN..." />
+      <input id="modalFilterInput" type="text" placeholder="تصفية بالاسم أو المدرسة أو PIN أو الإيميل..." />
       <div id="allStudentsModalList"></div>
     </div>
   </div>
@@ -995,12 +999,16 @@
       const rate = Number(d.dailyRate) || globalCounterValue || DAILY_RATE_DZD;
       const amount = (!active || !isRunning) ? (Number(d.lastCounterDzd ?? storedAmount) || 0) : storedAmount;
       const fallbackMsg = !active ? buildExternalSuspensionMessage(amount) : "";
+      const pin1 = String(d.pin ?? d.teacherPin ?? "").trim();
+      const pin2 = String(d.pin2 ?? d.secondPin ?? d.studentPin ?? d.secondaryPin ?? "").trim();
       return {
         ...d,
         key: docSnap.id,
         id: docSnap.id,
         name: d.name ?? d.fullName ?? "بدون اسم",
-        pin: d.pin ?? d.teacherPin ?? "",
+        email: String(d.email ?? d.parentEmail ?? "").trim(),
+        pin: pin1,
+        pin2,
         amountDzd: amount,
         lastCounterDzd: Number(d.lastCounterDzd ?? amount) || 0,
         counterBaseDzd: baseAmount,
@@ -1041,10 +1049,14 @@
     }
     function getSchoolPinLabel(acc) {
       const s = String(acc.schoolNum ?? "").trim();
-      const p = String(acc.pin ?? acc.teacherPin ?? "").trim();
-      const st = String(acc.studentNum ?? acc.studentNumber ?? "").trim();
-      const parts = [s && `مدرسة ${s}`, p && `PIN ${p}`, st && `رقم ${st}`].filter(Boolean);
-      return parts.length ? parts.join(" • ") : "—";
+      const p1 = String(acc.pin ?? acc.teacherPin ?? "").trim();
+      const p2 = String(acc.pin2 ?? acc.secondPin ?? acc.studentPin ?? acc.secondaryPin ?? "").trim();
+      const parts = [
+        `مدرسة: ${s || "—"}`,
+        `PIN 1: ${p1 || "—"}`,
+        `PIN 2: ${p2 || "—"}`
+      ];
+      return parts.join(" • ");
     }
     function refreshHeaderTotals() {
       const totalMoney = allAccounts.reduce((sum, a) => sum + (Number(a.amountDzd) || 0), 0);
@@ -1069,7 +1081,7 @@
       return allAccounts.filter((acc) => {
         if (f.nameQ && !norm(acc.name).includes(f.nameQ)) return false;
         if (!matchField(acc.schoolNum, f.schoolQ)) return false;
-        if (!matchField(acc.pin ?? acc.teacherPin, f.pinQ)) return false;
+        if (!matchField(`${acc.pin ?? ""} ${acc.pin2 ?? ""}`, f.pinQ)) return false;
         if (!matchField(acc.studentNum ?? acc.studentNumber, f.studentQ)) return false;
         return true;
       });
@@ -1094,6 +1106,8 @@
       const days = computeDaysBetween(anchorDate, endDate);
 
       els.detailsGrid.innerHTML = `
+        <div class="detail-item"><span>البريد الإلكتروني</span><strong>${escapeHtml(acc.email || "—")}</strong></div>
+        <div class="detail-item"><span>أرقام التعريف</span><strong>${escapeHtml(getSchoolPinLabel(acc))}</strong></div>
         <div class="detail-item"><span>تاريخ الإنشاء الأصلي</span><strong>${escapeHtml(formatDateTime(acc.createdAt))}</strong></div>
         <div class="detail-item"><span>بداية العد الحالية</span><strong>${escapeHtml(formatDateTime(anchorDate))}</strong></div>
         <div class="detail-item"><span>تاريخ التوقف</span><strong>${escapeHtml(formatDateTime(acc.suspendedAt))}</strong></div>
@@ -1104,7 +1118,7 @@
       els.detailsHistoryList.innerHTML = hist.length
         ? hist.map((entry) => `
             <div class="history-row">
-              <span><strong>${escapeHtml(entry.type === "activate" ? "تجديد / بدء من اليوم الأول" : entry.type === "counter-save" ? "حفظ العداد" : "إيقاف")}</strong></span>
+              <span><strong>${escapeHtml(entry.type === "activate" ? "تفعيل / تجديد" : entry.type === "counter-save" ? "حفظ العداد" : "إيقاف")}</strong></span>
               <span>من: ${escapeHtml(formatDateTime(entry.from))}</span>
               <span>إلى: ${escapeHtml(formatDateTime(entry.to))}</span>
               <span>المبلغ: ${escapeHtml(formatMoney(entry.amountDzd))}</span>
@@ -1127,13 +1141,15 @@
         <div class="account-card" data-details-key="${escapeHtml(acc.key)}">
           <div class="account-top">
             <strong>${escapeHtml(acc.name)}</strong>
+            <span class="email-tag">${escapeHtml(acc.email || "بدون إيميل")}</span>
             <span class="code-tag">${escapeHtml(getSchoolPinLabel(acc))}</span>
-            <span class="money-tag">${escapeHtml(formatMoney(acc.amountDzd))}</span>
+            <span class="money-tag">العداد: ${escapeHtml(formatMoney(acc.amountDzd))}</span>
             <span class="${dateChipClass}">${escapeHtml(getDisplayDateLabel(acc))}</span>
             <span class="badge ${active ? "active" : "suspended"}">${active ? "مفعّل" : "موقوف"}</span>
           </div>
           ${msgHtml}
           <div class="actions">
+            <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تفعيل الحساب</button>
             <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف الحساب</button>
             <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>حذف نهائي</button>
           </div>
@@ -1161,7 +1177,7 @@
       const q = norm(els.modalFilterInput.value);
       const list = allAccounts.filter((acc) => {
         if (!q) return true;
-        return [acc.name, acc.schoolNum, acc.pin ?? acc.teacherPin, acc.studentNum ?? acc.studentNumber].some((v) => norm(v).includes(q));
+        return [acc.name, acc.email, acc.schoolNum, acc.pin, acc.pin2, acc.studentNum].some((v) => norm(v).includes(q));
       });
       els.modalAllCount.textContent = String(list.length);
       els.allStudentsModalList.innerHTML = list.length
@@ -1239,7 +1255,13 @@
           authDeleted = Boolean(res2?.data?.authDeleted || res2?.data?.ok);
         } catch (_) {}
       }
-      await deleteDoc(doc(db, STUDENTS_COLLECTION, id));
+      const batch = writeBatch(db);
+      batch.delete(doc(db, STUDENTS_COLLECTION, id));
+      const schoolNum = String(target?.schoolNum || "").trim();
+      if (schoolNum) {
+        batch.delete(doc(db, "student_numbers", schoolNum));
+      }
+      await batch.commit();
       return authDeleted;
     }
 
@@ -1254,7 +1276,33 @@
         const target = allAccounts.find((a) => a.key === id);
         const nowIso = new Date().toISOString();
 
-        if (action === "suspend") {
+        if (action === "activate") {
+          const startAmount = resolveStartAmountForAccount(target, globalCounterValue);
+          await updateDoc(ref, {
+            enabled: true,
+            accountStatus: "active",
+            subscriptionSuspended: false,
+            suspensionMessage: "",
+            counterRunning: true,
+            dailyRate: startAmount,
+            segmentDailyRate: startAmount,
+            amountDzd: startAmount,
+            lastCounterDzd: startAmount,
+            counterBaseDzd: startAmount,
+            carryoverBalanceDzd: startAmount,
+            counterSegmentStart: serverTimestamp(),
+            activationDate: serverTimestamp(),
+            renewalDate: serverTimestamp(),
+            renewalCount: (Number(target?.renewalCount) || 0) + 1,
+            billingHistory: appendHistory(target, {
+              type: "activate",
+              from: nowIso,
+              to: nowIso,
+              amountDzd: startAmount
+            })
+          });
+          showToast(`تم تفعيل الحساب (${formatMoney(startAmount)})`);
+        } else if (action === "suspend") {
           const lastAmount = Number(target?.amountDzd) || 0;
           const msg = buildExternalSuspensionMessage(lastAmount);
           await updateDoc(ref, {
@@ -1283,7 +1331,7 @@
           renderAllStudentsModal();
           showToast(authDeleted
             ? "تم حذف الحساب نهائياً من Firestore و Authentication"
-            : "تم حذف سجل Firestore (تأكد من نشر دالة الحذف السحابية لحذف Auth)");
+            : "تم حذف سجل Firestore ورقم التلميذ (تأكد من نشر دالة الحذف السحابية لحذف Auth)");
         }
       } catch (err) {
         showToast("خطأ: " + (err.message || err.code || err));
