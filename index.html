@@ -223,7 +223,6 @@
     .badge.active { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
     .badge.suspended { background: rgba(220, 38, 38, 0.2); color: #f87171; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .inline-amount { width: 120px; padding: 7px 10px; font-size: 13px; }
 
     .modal-backdrop {
       display: none; position: fixed; inset: 0; z-index: 120;
@@ -237,6 +236,7 @@
       padding: 18px; display: flex; flex-direction: column; gap: 14px;
       box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55);
     }
+    .modal-card.narrow { max-width: 420px; }
     .modal-head {
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
       border-bottom: 1px solid var(--line); padding-bottom: 10px;
@@ -350,7 +350,7 @@
         <h1>وديعة للحسابات</h1>
         <div class="gear-group">
           <div class="gear-wrap">
-            <button id="gearBtn" class="secondary" type="button" aria-label="الإعدادات والعداد">⚙</button>
+            <button id="gearBtn" class="secondary" type="button" aria-label="الإعدادات والعداد">🔒 ⚙</button>
             <div class="gear-menu" id="gearMenu">
               <div class="user-email" id="currentUserEmail"></div>
 
@@ -391,11 +391,12 @@
               </div>
 
               <div class="gear-divider"></div>
+              <button id="lockAdminPanelsBtn" class="secondary" type="button">قفل الترس والتلاميذ</button>
               <button id="lockGateBtn" class="secondary" type="button">قفل شاشة كلمة السر</button>
               <button id="logoutBtn" class="danger" type="button">تسجيل الخروج</button>
             </div>
           </div>
-          <button id="openAllStudentsModalBtn" class="secondary" type="button" title="كل التلاميذ">التلاميذ</button>
+          <button id="openAllStudentsModalBtn" class="secondary" type="button" title="كل التلاميذ">🔒 التلاميذ</button>
         </div>
       </div>
 
@@ -472,6 +473,26 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="reauthModal" role="dialog" aria-modal="true">
+    <div class="modal-card narrow">
+      <div class="modal-head">
+        <h2 id="reauthTitle">تأكيد كلمة مرور الحساب</h2>
+        <button id="closeReauthModalBtn" class="secondary" type="button">إغلاق</button>
+      </div>
+      <p class="auth-subtitle" id="reauthDesc" style="text-align:right;">
+        أدخل كلمة مرور حسابك الحالي للوصول إلى الترس وقائمة التلاميذ.
+      </p>
+      <div class="auth-error" id="reauthError"></div>
+      <form class="auth-form" id="reauthForm">
+        <label>
+          كلمة مرور الحساب
+          <input id="reauthPassInput" type="password" placeholder="••••••••" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="ok" id="reauthSubmitBtn">تأكيد الفتح</button>
+      </form>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="allStudentsModal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
@@ -509,6 +530,8 @@
       createUserWithEmailAndPassword,
       sendEmailVerification,
       updateProfile,
+      EmailAuthProvider,
+      reauthenticateWithCredential,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import {
@@ -546,6 +569,7 @@
 
     const GATE_PASSCODE = "Wadiaa..002231";
     const GATE_UNLOCKED_KEY = "wadiaa_gate_unlocked_v1";
+    const ADMIN_PANELS_UNLOCKED_KEY = "wadiaa_admin_panels_unlocked_v1";
     const STUDENTS_COLLECTION = "students";
     const COUNTER_STORAGE_KEY = "wadiaa_frozen_counter_dzd";
     const COUNTER_STOPPED_AT_KEY = "wadiaa_counter_stopped_at_ms";
@@ -558,6 +582,7 @@
       gatePassInput: document.getElementById("gatePassInput"),
       gateError: document.getElementById("gateError"),
       lockGateBtn: document.getElementById("lockGateBtn"),
+      lockAdminPanelsBtn: document.getElementById("lockAdminPanelsBtn"),
       authScreen: document.getElementById("authScreen"),
       verifyScreen: document.getElementById("verifyScreen"),
       verifyText: document.getElementById("verifyText"),
@@ -611,6 +636,14 @@
       listScopeBadge: document.getElementById("listScopeBadge"),
       listMoneyBadge: document.getElementById("listMoneyBadge"),
       studentsList: document.getElementById("studentsList"),
+      reauthModal: document.getElementById("reauthModal"),
+      reauthTitle: document.getElementById("reauthTitle"),
+      reauthDesc: document.getElementById("reauthDesc"),
+      reauthError: document.getElementById("reauthError"),
+      reauthForm: document.getElementById("reauthForm"),
+      reauthPassInput: document.getElementById("reauthPassInput"),
+      reauthSubmitBtn: document.getElementById("reauthSubmitBtn"),
+      closeReauthModalBtn: document.getElementById("closeReauthModalBtn"),
       allStudentsModal: document.getElementById("allStudentsModal"),
       closeAllStudentsModalBtn: document.getElementById("closeAllStudentsModalBtn"),
       modalAllCount: document.getElementById("modalAllCount"),
@@ -625,6 +658,8 @@
     };
 
     let gateUnlocked = sessionStorage.getItem(GATE_UNLOCKED_KEY) === "1";
+    let adminPanelsUnlocked = sessionStorage.getItem(ADMIN_PANELS_UNLOCKED_KEY) === "1";
+    let pendingAdminTarget = null;
     let latestAuthUser = null;
     let currentUser = null;
     let allAccounts = [];
@@ -644,6 +679,35 @@
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
 
+    function updateAdminLockBadges() {
+      const prefix = adminPanelsUnlocked ? "🔓 " : "🔒 ";
+      els.gearBtn.textContent = `${prefix}⚙`;
+      els.openAllStudentsModalBtn.textContent = `${prefix}التلاميذ`;
+    }
+
+    function openAdminPanel(target) {
+      if (!currentUser) return;
+      if (adminPanelsUnlocked) {
+        if (target === "gear") {
+          els.gearMenu.classList.toggle("open");
+          updateTimersUi();
+        } else if (target === "studentsModal") {
+          els.gearMenu.classList.remove("open");
+          renderAllStudentsModal();
+          els.allStudentsModal.classList.add("open");
+        }
+        return;
+      }
+      pendingAdminTarget = target;
+      els.reauthError.textContent = "";
+      els.reauthError.style.display = "none";
+      els.reauthPassInput.value = "";
+      els.reauthTitle.textContent = target === "gear" ? "قفل الترس والعداد" : "قفل قائمة التلاميذ";
+      els.reauthDesc.textContent = `أدخل كلمة مرور الحساب (${currentUser.email || ""}) لفتح ${target === "gear" ? "إعدادات الترس" : "نافذة جميع التلاميذ"}.`;
+      els.reauthModal.classList.add("open");
+      setTimeout(() => els.reauthPassInput.focus(), 50);
+    }
+
     async function syncScreens() {
       if (!gateUnlocked) {
         stopRealtimeListeners();
@@ -660,6 +724,8 @@
       if (!latestAuthUser) {
         stopRealtimeListeners();
         currentUser = null;
+        adminPanelsUnlocked = false;
+        sessionStorage.removeItem(ADMIN_PANELS_UNLOCKED_KEY);
         allAccounts = [];
         els.appContainer.style.display = "none";
         els.verifyScreen.style.display = "none";
@@ -684,6 +750,7 @@
       els.currentUserEmail.textContent = currentUser.displayName
         ? `${currentUser.displayName} (${currentUser.email})`
         : (currentUser.email || "");
+      updateAdminLockBadges();
       els.authScreen.style.display = "none";
       els.verifyScreen.style.display = "none";
       els.appContainer.style.display = "block";
@@ -705,11 +772,52 @@
       syncScreens();
     });
 
+    els.lockAdminPanelsBtn.addEventListener("click", () => {
+      els.gearMenu.classList.remove("open");
+      adminPanelsUnlocked = false;
+      sessionStorage.removeItem(ADMIN_PANELS_UNLOCKED_KEY);
+      updateAdminLockBadges();
+      showToast("تم قفل الترس ونافذة التلاميذ بكلمة مرور الحساب");
+    });
+
     els.lockGateBtn.addEventListener("click", () => {
       els.gearMenu.classList.remove("open");
       gateUnlocked = false;
+      adminPanelsUnlocked = false;
       sessionStorage.removeItem(GATE_UNLOCKED_KEY);
+      sessionStorage.removeItem(ADMIN_PANELS_UNLOCKED_KEY);
       syncScreens();
+    });
+
+    els.closeReauthModalBtn.addEventListener("click", () => {
+      pendingAdminTarget = null;
+      els.reauthModal.classList.remove("open");
+    });
+
+    els.reauthForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!auth.currentUser || !auth.currentUser.email) return;
+      const pass = els.reauthPassInput.value;
+      if (!pass) return;
+      els.reauthSubmitBtn.disabled = true;
+      els.reauthError.style.display = "none";
+      try {
+        const cred = EmailAuthProvider.credential(auth.currentUser.email, pass);
+        await reauthenticateWithCredential(auth.currentUser, cred);
+        adminPanelsUnlocked = true;
+        sessionStorage.setItem(ADMIN_PANELS_UNLOCKED_KEY, "1");
+        updateAdminLockBadges();
+        els.reauthPassInput.value = "";
+        els.reauthModal.classList.remove("open");
+        const target = pendingAdminTarget;
+        pendingAdminTarget = null;
+        openAdminPanel(target);
+      } catch (_) {
+        els.reauthError.textContent = "كلمة مرور الحساب غير صحيحة.";
+        els.reauthError.style.display = "block";
+      } finally {
+        els.reauthSubmitBtn.disabled = false;
+      }
     });
 
     function getTypedCounterAmount() {
@@ -1026,8 +1134,6 @@
           </div>
           ${msgHtml}
           <div class="actions">
-            <input class="inline-amount" type="number" min="0" step="1" data-amount-key="${escapeHtml(acc.key)}" value="${Number(acc.amountDzd) || 0}" ${disabled} />
-            <button class="ok" data-action="activate" data-key="${escapeHtml(acc.key)}" ${disabled}>تشغيل الحساب</button>
             <button class="warn" data-action="suspend" data-key="${escapeHtml(acc.key)}" ${disabled}>إيقاف الحساب</button>
             <button class="danger" data-action="delete" data-key="${escapeHtml(acc.key)}" ${disabled}>حذف نهائي</button>
           </div>
@@ -1120,7 +1226,7 @@
     async function deleteStudentPermanent(id, target) {
       const payload = {
         studentDocId: id,
-        studentUid: target?.uid || id,
+        studentUid: target?.uid || "",
         email: target?.email || ""
       };
       let authDeleted = false;
@@ -1137,7 +1243,7 @@
       return authDeleted;
     }
 
-    async function runSingleAction(action, id, containerEl) {
+    async function runSingleAction(action, id) {
       if (!currentUser) return;
       if (action === "delete" && !confirm("هل أنت متأكد من الحذف النهائي لهذا الحساب من Firestore و Authentication؟")) return;
       busyId = id;
@@ -1148,40 +1254,8 @@
         const target = allAccounts.find((a) => a.key === id);
         const nowIso = new Date().toISOString();
 
-        if (action === "activate") {
-          const startAmount = resolveStartAmountForAccount(target, globalCounterValue);
-          await updateDoc(ref, {
-            enabled: true,
-            accountStatus: "active",
-            subscriptionSuspended: false,
-            suspensionMessage: "",
-            counterRunning: true,
-            dailyRate: startAmount,
-            segmentDailyRate: startAmount,
-            amountDzd: startAmount,
-            lastCounterDzd: startAmount,
-            counterBaseDzd: startAmount,
-            carryoverBalanceDzd: startAmount,
-            counterSegmentStart: serverTimestamp(),
-            activationDate: serverTimestamp(),
-            renewalDate: serverTimestamp(),
-            renewalCount: (Number(target?.renewalCount) || 0) + 1,
-            billingHistory: appendHistory(target, {
-              type: "activate",
-              from: nowIso,
-              to: nowIso,
-              amountDzd: startAmount
-            })
-          });
-          counterRunning = true;
-          updateCounterUi();
-          showToast(`تم تشغيل الحساب من اليوم الأول (${formatMoney(startAmount)})`);
-        } else if (action === "suspend") {
-          const inp = containerEl?.querySelector(`input[data-amount-key="${CSS.escape(id)}"]`);
-          const typedVal = inp ? Number(inp.value) : NaN;
-          const lastAmount = Number.isFinite(typedVal) && typedVal >= 0
-            ? Math.round(typedVal)
-            : (Number(target?.amountDzd) || 0);
+        if (action === "suspend") {
+          const lastAmount = Number(target?.amountDzd) || 0;
           const msg = buildExternalSuspensionMessage(lastAmount);
           await updateDoc(ref, {
             enabled: false,
@@ -1232,11 +1306,13 @@
       try {
         const nowIso = new Date().toISOString();
         const ops = [];
+        let appliedStartAmount = globalCounterValue;
 
         targets.forEach((acc) => {
           const ref = doc(db, STUDENTS_COLLECTION, acc.key);
           if (enabled) {
             const startAmount = resolveStartAmountForAccount(acc, globalCounterValue);
+            appliedStartAmount = startAmount;
             ops.push({
               type: "update",
               ref,
@@ -1293,7 +1369,7 @@
         if (enabled) {
           counterRunning = true;
           updateCounterUi();
-          showToast(`تم تفعيل ${targets.length} حساب وبدء العد من اليوم الأول (${formatMoney(globalCounterValue)})`);
+          showToast(`تم تفعيل ${targets.length} حساب وبدء العد من اليوم الأول (${formatMoney(appliedStartAmount)})`);
         } else {
           showToast(`تم إيقاف ${targets.length} حساب وإظهار آخر مبلغ للأهالي`);
         }
@@ -1445,11 +1521,7 @@
       const btn = e.target.closest("button[data-action]");
       if (btn) {
         e.stopPropagation();
-        runSingleAction(btn.dataset.action, btn.dataset.key, btn.closest(".account-card"));
-        return;
-      }
-      if (e.target.closest("input[data-amount-key]")) {
-        e.stopPropagation();
+        runSingleAction(btn.dataset.action, btn.dataset.key);
         return;
       }
       const card = e.target.closest("[data-details-key]");
@@ -1462,11 +1534,7 @@
     els.studentsList.addEventListener("click", handleListClick);
     els.allStudentsModalList.addEventListener("click", handleListClick);
 
-    els.openAllStudentsModalBtn.addEventListener("click", () => {
-      els.gearMenu.classList.remove("open");
-      renderAllStudentsModal();
-      els.allStudentsModal.classList.add("open");
-    });
+    els.openAllStudentsModalBtn.addEventListener("click", () => openAdminPanel("studentsModal"));
     els.closeAllStudentsModalBtn.addEventListener("click", () => els.allStudentsModal.classList.remove("open"));
     els.modalFilterInput.addEventListener("input", renderAllStudentsModal);
     els.closeDetailsModalBtn.addEventListener("click", () => els.studentDetailsModal.classList.remove("open"));
@@ -1481,8 +1549,7 @@
     els.toggleStudentsBox.addEventListener("click", () => els.studentsBoxBody.classList.toggle("open"));
     els.gearBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      els.gearMenu.classList.toggle("open");
-      updateTimersUi();
+      openAdminPanel("gear");
     });
     document.addEventListener("click", () => els.gearMenu.classList.remove("open"));
     els.gearMenu.addEventListener("click", (e) => e.stopPropagation());
@@ -1528,6 +1595,8 @@
         const cred = await createUserWithEmailAndPassword(auth, email, pass1);
         await updateProfile(cred.user, { displayName: fullName });
         await sendEmailVerification(cred.user);
+        latestAuthUser = auth.currentUser || cred.user;
+        await syncScreens();
         showToast("تم إنشاء الحساب وإرسال رابط التأكيد");
       } catch (err) {
         showAuthError(mapAuthError(err));
@@ -1545,7 +1614,7 @@
         showToast("البريد الإلكتروني غير مؤكد بعد، راجع صندوق الوارد أو الرسائل غير المرغوب فيها");
         return;
       }
-      syncScreens();
+      await syncScreens();
       showToast("تم تأكيد الحساب بنجاح");
     });
 
