@@ -1031,7 +1031,7 @@
       els.toast.textContent = msg;
       els.toast.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { els.toast.style.display = "none"; }, 4500);
+      showToast._t = setTimeout(() => { els.toast.style.display = "none"; }, 5500);
     }
     function escapeHtml(str) {
       return String(str ?? "").replace(/[&<>"']/g, (m) => ({
@@ -1069,7 +1069,7 @@
     function getSchoolPinLabel(acc) {
       const s = String(acc.schoolNum ?? "").trim();
       const p1 = String(acc.pin ?? acc.teacherPin ?? "").trim();
-      const p2 = String(acc.pin2 ?? acc.secondPin ?? acc.studentPin ?? acc.secondaryPin ?? "").trim();
+      const p2 = String(acc.pin2 ?? acc.secondPin ?? d.studentPin ?? d.secondaryPin ?? "").trim();
       return [`مدرسة: ${s || "—"}`, `PIN 1: ${p1 || "—"}`, `PIN 2: ${p2 || "—"}`].join(" • ");
     }
     function refreshHeaderTotals() {
@@ -1210,40 +1210,56 @@
       if (!currentUser) return;
       startCountdownLoop();
 
-      unsubStudents = onSnapshot(collection(db, STUDENTS_COLLECTION), (snap) => {
-        rawAccounts = snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
-        recomputeAccounts();
-      }, (err) => {
-        showToast("خطأ في المزامنة المباشرة: " + err.message);
-      });
+      unsubStudents = onSnapshot(
+        collection(db, STUDENTS_COLLECTION),
+        (snap) => {
+          rawAccounts = snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
+          recomputeAccounts();
+        },
+        (err) => {
+          console.error("students onSnapshot error:", err);
+          rawAccounts = [];
+          recomputeAccounts();
+          const msg = err?.code === "permission-denied"
+            ? "تم رفض قراءة students (permission-denied): تأكد أن الحساب أدمن أو مضاف في admin/{uid}"
+            : "خطأ في المزامنة المباشرة: " + (err?.message || err);
+          showToast(msg);
+        }
+      );
 
-      unsubSettings = onSnapshot(doc(db, "settings", "global"), (settingsSnap) => {
-        if (!settingsSnap.exists()) return;
-        const sData = settingsSnap.data() || {};
-        const savedCounter = sData.counterStartAmount ?? sData.dailyRate;
-        if (savedCounter !== undefined) {
-          globalCounterValue = Math.max(0, Math.round(Number(savedCounter) || 0));
-          lastAutoSyncedCounter = globalCounterValue;
-          localStorage.setItem(COUNTER_STORAGE_KEY, String(globalCounterValue));
-          if (document.activeElement !== els.globalCounterInput) {
-            els.globalCounterInput.value = String(globalCounterValue);
+      unsubSettings = onSnapshot(
+        doc(db, "settings", "global"),
+        (settingsSnap) => {
+          if (!settingsSnap.exists()) return;
+          const sData = settingsSnap.data() || {};
+          const savedCounter = sData.counterStartAmount ?? sData.dailyRate;
+          if (savedCounter !== undefined) {
+            globalCounterValue = Math.max(0, Math.round(Number(savedCounter) || 0));
+            lastAutoSyncedCounter = globalCounterValue;
+            localStorage.setItem(COUNTER_STORAGE_KEY, String(globalCounterValue));
+            if (document.activeElement !== els.globalCounterInput) {
+              els.globalCounterInput.value = String(globalCounterValue);
+            }
+            els.globalCounterInput.placeholder = `الحالي: ${globalCounterValue} دج`;
           }
-          els.globalCounterInput.placeholder = `الحالي: ${globalCounterValue} دج`;
-        }
-        externalSuspensionTemplate = String(sData.suspensionMessageTemplate || sData.wadiaaDataMessage || "").trim();
-        counterRunning = sData.counterRunning !== false;
+          externalSuspensionTemplate = String(sData.suspensionMessageTemplate || sData.wadiaaDataMessage || "").trim();
+          counterRunning = sData.counterRunning !== false;
 
-        const stoppedDate = toDateSafe(sData.counterStoppedAt);
-        if (stoppedDate) {
-          counterStoppedAtMs = stoppedDate.getTime();
-          localStorage.setItem(COUNTER_STOPPED_AT_KEY, String(counterStoppedAtMs));
-        } else if (counterRunning) {
-          counterStoppedAtMs = null;
-          localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
+          const stoppedDate = toDateSafe(sData.counterStoppedAt);
+          if (stoppedDate) {
+            counterStoppedAtMs = stoppedDate.getTime();
+            localStorage.setItem(COUNTER_STOPPED_AT_KEY, String(counterStoppedAtMs));
+          } else if (counterRunning) {
+            counterStoppedAtMs = null;
+            localStorage.removeItem(COUNTER_STOPPED_AT_KEY);
+          }
+          updateCounterUi();
+          recomputeAccounts();
+        },
+        (err) => {
+          console.error("settings onSnapshot error:", err);
         }
-        updateCounterUi();
-        recomputeAccounts();
-      }, () => {});
+      );
     }
 
     function appendHistory(acc, entry) {
