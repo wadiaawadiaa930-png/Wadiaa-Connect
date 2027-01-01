@@ -360,15 +360,11 @@
 
               <div class="gear-section">
                 <label>
-                  العداد (قيمة البداية وتعميمها)
+                  العداد (القيمة البدائية والزيادة اليومية التلقائية)
                   <input id="globalCounterInput" type="number" min="0" step="1" placeholder="قيمة العداد..." />
                 </label>
-                <label>
-                  السعر اليومي (دج / يوم — أنت تحدده)
-                  <input id="globalDailyRateInput" type="number" min="1" step="1" placeholder="مثال: 10" />
-                </label>
-                <div class="gear-hint">يبدأ كل حساب جديد أو مفعّل من قيمة العداد، ويتصاعد يومياً بالسعر اليومي الذي تكتبه هنا.</div>
-                <button id="applyGlobalCounterBtn" class="ok" type="button">تأكيد وتعميم العداد والسعر</button>
+                <div class="gear-hint">الرقم الذي تكتبه هنا يبدأ به الحساب الجديد والمفعّل، ويتصاعد يومياً بنفس القيمة تلقائياً.</div>
+                <button id="applyGlobalCounterBtn" class="ok" type="button">تأكيد وتعميم العداد</button>
               </div>
 
               <div class="gear-section">
@@ -582,7 +578,6 @@
     const COUNTER_CONFIG_COLLECTION = "app_config";
     const COUNTER_CONFIG_DOC = "subscription_counter";
     const COUNTER_STORAGE_KEY = "wadiaa_frozen_counter_dzd";
-    const DAILY_RATE_STORAGE_KEY = "wadiaa_daily_rate_dzd";
     const COUNTER_STOPPED_AT_KEY = "wadiaa_counter_stopped_at_ms";
     const BATCH_LIMIT = 450;
 
@@ -632,7 +627,6 @@
       activateAllBtn: document.getElementById("activateAllBtn"),
       nameSearchInput: document.getElementById("nameSearchInput"),
       globalCounterInput: document.getElementById("globalCounterInput"),
-      globalDailyRateInput: document.getElementById("globalDailyRateInput"),
       applyGlobalCounterBtn: document.getElementById("applyGlobalCounterBtn"),
       toggleStudentsBox: document.getElementById("toggleStudentsBox"),
       studentsBoxBody: document.getElementById("studentsBoxBody"),
@@ -675,7 +669,6 @@
     let currentUser = null;
     let allAccounts = [];
     let globalCounterValue = Math.max(0, Math.round(Number(localStorage.getItem(COUNTER_STORAGE_KEY)) || 0));
-    let globalDailyRateValue = Math.max(1, Math.round(Number(localStorage.getItem(DAILY_RATE_STORAGE_KEY)) || 1));
     let counterStoppedAtMs = Number(localStorage.getItem(COUNTER_STOPPED_AT_KEY)) || null;
     let externalSuspensionTemplate = "";
     let counterRunning = true;
@@ -687,10 +680,8 @@
     let countdownTimer = null;
     let counterAutoSyncTimer = null;
     let lastAutoSyncedCounter = null;
-    let lastAutoSyncedRate = null;
 
     els.globalCounterInput.value = String(globalCounterValue);
-    els.globalDailyRateInput.value = String(globalDailyRateValue);
 
     const norm = (v) => String(v ?? "").trim().toLowerCase();
 
@@ -853,13 +844,6 @@
       if (raw === "") return null;
       const typed = Number(raw);
       return Number.isFinite(typed) && typed >= 0 ? Math.round(typed) : null;
-    }
-
-    function getTypedDailyRate() {
-      const raw = els.globalDailyRateInput.value.trim();
-      if (raw === "") return globalDailyRateValue;
-      const typed = Number(raw);
-      return Number.isFinite(typed) && typed >= 1 ? Math.round(typed) : globalDailyRateValue;
     }
 
     function resolveStartAmountForAccount(acc, overrideAmount = null) {
@@ -1027,7 +1011,7 @@
       const isRunning = counterRunning && d.counterRunning !== false;
       const baseAmount = Number(d.counterBaseDzd ?? d.lastCounterDzd ?? d.amountDzd) || 0;
       const storedAmount = Number(d.amountDzd ?? d.lastCounterDzd ?? baseAmount) || 0;
-      const rate = Number(d.dailyRate) || globalDailyRateValue;
+      const rate = Number(d.dailyRate) || globalCounterValue;
       const amount = (!active || !isRunning) ? (Number(d.frozenCounterDzd ?? d.lastCounterDzd ?? storedAmount) || 0) : storedAmount;
       const fallbackMsg = !active ? buildExternalSuspensionMessage(amount) : "";
       const pin1 = String(d.pin ?? d.teacherPin ?? "").trim();
@@ -1140,7 +1124,7 @@
         <div class="detail-item"><span>تاريخ الإنشاء الأصلي</span><strong>${escapeHtml(formatDateTime(acc.createdAt))}</strong></div>
         <div class="detail-item"><span>بداية العد الحالية</span><strong>${escapeHtml(formatDateTime(anchorDate))}</strong></div>
         <div class="detail-item"><span>تاريخ التوقف</span><strong>${escapeHtml(formatDateTime(acc.suspendedAt))}</strong></div>
-        <div class="detail-item"><span>العداد الحالي / السعر اليومي</span><strong>بداية ${escapeHtml(formatMoney(acc.counterBaseDzd))} • ${days} يوم • ${escapeHtml(formatMoney(acc.amountDzd))} (${escapeHtml(formatMoney(acc.dailyRate))}/يوم)</strong></div>
+        <div class="detail-item"><span>العداد الحالي / الزيادة اليومية</span><strong>بداية ${escapeHtml(formatMoney(acc.counterBaseDzd))} • ${days} يوم • ${escapeHtml(formatMoney(acc.amountDzd))} (${escapeHtml(formatMoney(acc.dailyRate))}/يوم)</strong></div>
       `;
 
       const hist = Array.isArray(acc.billingHistory) ? [...acc.billingHistory].reverse() : [];
@@ -1239,7 +1223,7 @@
       unsubSettings = onSnapshot(doc(db, "settings", "global"), (settingsSnap) => {
         if (!settingsSnap.exists()) return;
         const sData = settingsSnap.data() || {};
-        const savedCounter = sData.counterStartAmount ?? sData.currentCounterDzd;
+        const savedCounter = sData.counterStartAmount ?? sData.currentCounterDzd ?? sData.dailyRate;
         if (savedCounter !== undefined) {
           globalCounterValue = Math.max(0, Math.round(Number(savedCounter) || 0));
           lastAutoSyncedCounter = globalCounterValue;
@@ -1248,14 +1232,6 @@
             els.globalCounterInput.value = String(globalCounterValue);
           }
           els.globalCounterInput.placeholder = `الحالي: ${globalCounterValue} دج`;
-        }
-        if (sData.dailyRate !== undefined && Number(sData.dailyRate) >= 1) {
-          globalDailyRateValue = Math.round(Number(sData.dailyRate));
-          lastAutoSyncedRate = globalDailyRateValue;
-          localStorage.setItem(DAILY_RATE_STORAGE_KEY, String(globalDailyRateValue));
-          if (document.activeElement !== els.globalDailyRateInput) {
-            els.globalDailyRateInput.value = String(globalDailyRateValue);
-          }
         }
         externalSuspensionTemplate = String(sData.suspensionMessageTemplate || sData.wadiaaDataMessage || "").trim();
         counterRunning = sData.counterRunning !== false;
@@ -1274,18 +1250,12 @@
       unsubConfig = onSnapshot(doc(db, COUNTER_CONFIG_COLLECTION, COUNTER_CONFIG_DOC), (cfgSnap) => {
         if (!cfgSnap.exists()) return;
         const cData = cfgSnap.data() || {};
-        if (cData.currentCounterDzd !== undefined) {
-          globalCounterValue = Math.max(0, Math.round(Number(cData.currentCounterDzd) || 0));
+        const cfgCounter = cData.currentCounterDzd ?? cData.dailyRate;
+        if (cfgCounter !== undefined) {
+          globalCounterValue = Math.max(0, Math.round(Number(cfgCounter) || 0));
           localStorage.setItem(COUNTER_STORAGE_KEY, String(globalCounterValue));
           if (document.activeElement !== els.globalCounterInput) {
             els.globalCounterInput.value = String(globalCounterValue);
-          }
-        }
-        if (cData.dailyRate !== undefined && Number(cData.dailyRate) >= 1) {
-          globalDailyRateValue = Math.round(Number(cData.dailyRate));
-          localStorage.setItem(DAILY_RATE_STORAGE_KEY, String(globalDailyRateValue));
-          if (document.activeElement !== els.globalDailyRateInput) {
-            els.globalDailyRateInput.value = String(globalDailyRateValue);
           }
         }
         if (typeof cData.counterRunning === "boolean") {
@@ -1336,7 +1306,6 @@
         const ref = doc(db, STUDENTS_COLLECTION, id);
         const target = allAccounts.find((a) => a.key === id);
         const nowIso = new Date().toISOString();
-        const dailyRate = getTypedDailyRate();
 
         if (action === "activate") {
           const startAmount = resolveStartAmountForAccount(target, globalCounterValue);
@@ -1347,8 +1316,8 @@
             suspensionMessage: "",
             counterRunning: true,
             counterPausedHoliday: false,
-            dailyRate,
-            segmentDailyRate: dailyRate,
+            dailyRate: startAmount,
+            segmentDailyRate: startAmount,
             amountDzd: startAmount,
             lastCounterDzd: startAmount,
             counterBaseDzd: startAmount,
@@ -1365,7 +1334,7 @@
               amountDzd: startAmount
             })
           });
-          showToast(`تم تفعيل الحساب (${formatMoney(startAmount)} • ${dailyRate} دج/يوم)`);
+          showToast(`تم تفعيل الحساب (${formatMoney(startAmount)} • زيادة يومية ${startAmount} دج)`);
         } else if (action === "suspend") {
           const lastAmount = Number(target?.amountDzd) || 0;
           const msg = buildExternalSuspensionMessage(lastAmount);
@@ -1419,7 +1388,6 @@
       setBulkControlsDisabled(true);
       try {
         const nowIso = new Date().toISOString();
-        const dailyRate = getTypedDailyRate();
         const ops = [];
         let appliedStartAmount = globalCounterValue;
 
@@ -1453,8 +1421,8 @@
                 suspensionMessage: "",
                 counterRunning: true,
                 counterPausedHoliday: false,
-                dailyRate,
-                segmentDailyRate: dailyRate,
+                dailyRate: startAmount,
+                segmentDailyRate: startAmount,
                 amountDzd: startAmount,
                 lastCounterDzd: startAmount,
                 counterBaseDzd: startAmount,
@@ -1502,7 +1470,7 @@
         if (enabled) {
           counterRunning = true;
           updateCounterUi();
-          showToast(`تم تفعيل ${targets.length} حساب وبدء العد من ${formatMoney(appliedStartAmount)} (${dailyRate} دج/يوم)`);
+          showToast(`تم تفعيل ${targets.length} حساب وبدء العد من ${formatMoney(appliedStartAmount)} (زيادة يومية ${appliedStartAmount} دج)`);
         } else {
           showToast(`تم إيقاف ${targets.length} حساب وإظهار آخر مبلغ للأهالي`);
         }
@@ -1517,9 +1485,8 @@
     async function persistAndPropagateCounter(startCounter, showConfirmationToast = false) {
       if (!currentUser || isBulkBusy) return;
       const safeAmount = Math.max(0, Math.round(Number(startCounter)));
-      const safeRate = getTypedDailyRate();
       if (!Number.isFinite(safeAmount)) return;
-      if (!showConfirmationToast && lastAutoSyncedCounter === safeAmount && lastAutoSyncedRate === safeRate) return;
+      if (!showConfirmationToast && lastAutoSyncedCounter === safeAmount) return;
 
       isBulkBusy = true;
       setBulkControlsDisabled(true);
@@ -1532,7 +1499,7 @@
             data: {
               counterStartAmount: safeAmount,
               currentCounterDzd: safeAmount,
-              dailyRate: safeRate,
+              dailyRate: safeAmount,
               counterResetAt: serverTimestamp(),
               updatedAt: serverTimestamp()
             },
@@ -1543,7 +1510,7 @@
             ref: doc(db, COUNTER_CONFIG_COLLECTION, COUNTER_CONFIG_DOC),
             data: {
               currentCounterDzd: safeAmount,
-              dailyRate: safeRate,
+              dailyRate: safeAmount,
               counterRunning,
               counterPausedHoliday: !counterRunning,
               version: increment(1),
@@ -1555,8 +1522,8 @@
         allAccounts.forEach((acc) => {
           const active = isAccountActive(acc);
           const payload = {
-            dailyRate: safeRate,
-            segmentDailyRate: safeRate,
+            dailyRate: safeAmount,
+            segmentDailyRate: safeAmount,
             amountDzd: safeAmount,
             lastCounterDzd: safeAmount,
             counterBaseDzd: safeAmount,
@@ -1577,14 +1544,11 @@
         });
         await commitBatches(ops);
         globalCounterValue = safeAmount;
-        globalDailyRateValue = safeRate;
         lastAutoSyncedCounter = safeAmount;
-        lastAutoSyncedRate = safeRate;
         localStorage.setItem(COUNTER_STORAGE_KEY, String(safeAmount));
-        localStorage.setItem(DAILY_RATE_STORAGE_KEY, String(safeRate));
         if (showConfirmationToast) {
           els.gearMenu.classList.remove("open");
-          showToast(`تم حفظ وتعميم العداد (${formatMoney(safeAmount)}) والسعر اليومي (${safeRate} دج)`);
+          showToast(`تم حفظ وتعميم العداد والزيادة اليومية (${formatMoney(safeAmount)})`);
         }
       } catch (err) {
         showToast("خطأ في تعميم العداد: " + err.message);
@@ -1605,14 +1569,6 @@
 
     els.globalCounterInput.addEventListener("input", scheduleAutoCounterPropagate);
     els.globalCounterInput.addEventListener("change", () => {
-      const typed = getTypedCounterAmount();
-      if (typed !== null) persistAndPropagateCounter(typed, false);
-    });
-
-    els.globalDailyRateInput.addEventListener("change", () => {
-      const rate = getTypedDailyRate();
-      globalDailyRateValue = rate;
-      localStorage.setItem(DAILY_RATE_STORAGE_KEY, String(rate));
       const typed = getTypedCounterAmount();
       if (typed !== null) persistAndPropagateCounter(typed, false);
     });
