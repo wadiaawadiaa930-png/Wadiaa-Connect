@@ -1378,10 +1378,11 @@
 
     async function runBulkStatus(enabled, mode = "scope") {
       if (!currentUser || isBulkBusy) return;
-      const filtered = getFilteredAccounts(getActiveFilters());
+      const filters = getActiveFilters();
+      const filtered = getFilteredAccounts(filters);
       const targets = mode === "all"
         ? allAccounts
-        : (hasAnyFilter(getActiveFilters()) ? filtered : allAccounts);
+        : (hasAnyFilter(filters) ? filtered : allAccounts);
       if (!targets.length) return showToast("لا توجد حسابات لتحديثها");
 
       isBulkBusy = true;
@@ -1399,6 +1400,17 @@
               globalSuspended: !enabled,
               counterRunning: enabled ? true : counterRunning,
               counterPausedHoliday: enabled ? false : !counterRunning,
+              version: increment(1),
+              updatedAt: serverTimestamp()
+            },
+            options: { merge: true }
+          });
+        } else if (enabled) {
+          ops.push({
+            type: "set",
+            ref: doc(db, COUNTER_CONFIG_COLLECTION, COUNTER_CONFIG_DOC),
+            data: {
+              globalSuspended: false,
               version: increment(1),
               updatedAt: serverTimestamp()
             },
@@ -1470,9 +1482,13 @@
         if (enabled) {
           counterRunning = true;
           updateCounterUi();
-          showToast(`تم تفعيل ${targets.length} حساب وبدء العد من ${formatMoney(appliedStartAmount)} (زيادة يومية ${appliedStartAmount} دج)`);
+          showToast(mode === "all"
+            ? `تم تفعيل ${targets.length} حساب وبدء العد من ${formatMoney(appliedStartAmount)}`
+            : `تم تفعيل ${targets.length} حساب في النطاق المحدد (${formatMoney(appliedStartAmount)})`);
         } else {
-          showToast(`تم إيقاف ${targets.length} حساب وإظهار آخر مبلغ للأهالي`);
+          showToast(mode === "all"
+            ? `تم إيقاف كل الحسابات (${targets.length}) في القاعدة`
+            : `تم إيقاف ${targets.length} حساب في النطاق المحدد`);
         }
       } catch (err) {
         showToast("خطأ: " + err.message);
